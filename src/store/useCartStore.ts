@@ -21,6 +21,7 @@ interface CartState {
     quantity?: number,
     addons?: CartItemAddon[],
     customNote?: string,
+    withBrownies?: boolean,
   ) => void;
   updateQuantity: (cartItemId: string, quantity: number) => void;
   removeItem: (cartItemId: string) => void;
@@ -48,7 +49,13 @@ export const useCartStore = create<CartState>()(
 
       items: [],
 
-      addItem: (product, quantity = 1, addons = [], customNote = "") => {
+      addItem: (
+        product,
+        quantity = 1,
+        addons = [],
+        customNote = "",
+        withBrownies,
+      ) => {
         const { items } = get();
         const units = (v: string) =>
           v === "WHOLE" ? 20 : v === "SLICE" ? 4 : 5;
@@ -61,12 +68,18 @@ export const useCartStore = create<CartState>()(
         )
           return;
 
-        // Unique identifier combining product ID, addons, and notes
+        // Unique identifier combining product ID, addons, brownies option, and notes
         const addonKey = addons
           .map((a) => a.sauceId)
           .sort()
           .join("-");
-        const cartItemId = `${product.id}-${addonKey}-${customNote.trim()}`;
+        const browniesKey =
+          withBrownies === undefined
+            ? ""
+            : withBrownies
+              ? "brownies"
+              : "nobrownies";
+        const cartItemId = `${product.id}-${addonKey}-${browniesKey}-${customNote.trim()}`;
 
         const existingIndex = items.findIndex(
           (i) => i.cartItemId === cartItemId,
@@ -89,6 +102,7 @@ export const useCartStore = create<CartState>()(
             unitPrice: itemPrice,
             quantity,
             selectedAddons: addons,
+            withBrownies,
             customNote: customNote.trim() || undefined,
           };
           set({ items: [...items, newItem], isCartDrawerOpen: true });

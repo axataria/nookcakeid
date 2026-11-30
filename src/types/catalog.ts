@@ -38,6 +38,7 @@ export interface CartItem {
   unitPrice: number;
   quantity: number;
   selectedAddons: CartItemAddon[];
+  withBrownies?: boolean;
   customNote?: string;
 }
 

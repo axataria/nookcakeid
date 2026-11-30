@@ -22,6 +22,10 @@ export function CartDrawer() {
       ...s.items.map(
         (i, idx) =>
           `${idx + 1}. ${i.name} (×${i.quantity}) - ${formatRupiah(i.unitPrice * i.quantity)}${
+            i.withBrownies !== undefined
+              ? `\n   + Brownies: ${i.withBrownies ? "Pakai Brownies" : "Tanpa Brownies"}`
+              : ""
+          }${
             i.selectedAddons.length
               ? "\n   + Saus: " + i.selectedAddons.map((a) => a.name).join(", ")
               : ""
@@ -101,6 +105,13 @@ export function CartDrawer() {
                 {s.items.map((i) => (
                   <article className="cart-item" key={i.cartItemId}>
                     <h3>{i.name}</h3>
+                    {i.withBrownies !== undefined && (
+                      <div className="flex flex-wrap gap-1 mt-1 mb-1">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono bg-[#FAF7F0] border border-[#D9D3C5] px-1.5 py-0.5 rounded text-[#2E4732] font-bold">
+                          {i.withBrownies ? "✓ Pakai Brownies" : "✕ Tanpa Brownies"}
+                        </span>
+                      </div>
+                    )}
                     {i.selectedAddons.length > 0 ? (
                       <div className="flex flex-wrap gap-1 mt-1 mb-1">
                         {i.selectedAddons.map((a) => (

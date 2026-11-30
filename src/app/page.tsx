@@ -6,10 +6,12 @@ import { CakeCatalog } from "@/components/catalog/CakeCatalog";
 import { BakerManifesto } from "@/components/showcase/BakerManifesto";
 import { CartBottomBar } from "@/components/checkout/CartBottomBar";
 import { CartDrawer } from "@/components/checkout/CartDrawer";
+import { PriceAnnouncementModal } from "@/components/showcase/PriceAnnouncementModal";
 
 export default function HomePage() {
   return (
     <>
+      <PriceAnnouncementModal />
       <a className="skip-link font-mono" href="#main">
         Lewati ke konten
       </a>

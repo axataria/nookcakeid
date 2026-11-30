@@ -17,6 +17,9 @@ export function CakeCard({
   const { addItem, items } = useCartStore();
   const [quantity, setQuantity] = useState(1);
   const [addons, setAddons] = useState<CartItemAddon[]>([]);
+  const [withBrownies, setWithBrownies] = useState(
+    product.variant === "BENTO",
+  );
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
@@ -35,7 +38,7 @@ export function CakeCard({
       return;
     }
     setError("");
-    addItem(product, quantity, addons, note);
+    addItem(product, quantity, addons, note, withBrownies);
     setJustAdded(true);
     setIsOptionsOpen(false);
     setTimeout(() => setJustAdded(false), 1400);
@@ -96,6 +99,55 @@ export function CakeCard({
             {product.portion.replaceAll(" - ", "–")} · {product.dimensions || "1/5 loyang"}
             {product.promoPrice ? " · Diskon 20%" : ""}
           </p>
+
+          {/* 0. Pilihan Dasar Brownies */}
+          <div className="mt-3 pt-2.5 border-t border-[#EAE5D8]">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#0E5B44]">
+                Dasar Brownies
+              </span>
+              <span className="font-mono text-[10px] text-[#0E5B44] bg-[#C4DE6E]/40 px-1.5 py-0.5 rounded font-bold">
+                {withBrownies ? "Pakai" : "Tanpa"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: "Pakai Brownies", value: true },
+                { label: "Tanpa Brownies", value: false },
+              ].map((opt) => {
+                const isSelected = withBrownies === opt.value;
+                return (
+                  <button
+                    type="button"
+                    key={opt.label}
+                    aria-pressed={isSelected}
+                    onClick={() => setWithBrownies(opt.value)}
+                    className={`flex items-center gap-2 p-2 rounded-xl border text-left transition-all ${
+                      isSelected
+                        ? "bg-[#0E5B44]/8 border-[#0E5B44] shadow-sm text-[#00332A]"
+                        : "bg-[#FAF7F0] border-[#D9D3C5] hover:border-[#0E5B44]/50 text-[#2E4732]"
+                    }`}
+                  >
+                    <span
+                      className={`w-3.5 h-3.5 rounded-full shrink-0 flex items-center justify-center border ${
+                        isSelected
+                          ? "bg-[#0E5B44] border-[#0E5B44]"
+                          : "bg-white border-[#D9D3C5]"
+                      }`}
+                    >
+                      {isSelected && (
+                        <Check className="w-2.5 h-2.5 text-white stroke-[3]" />
+                      )}
+                    </span>
+                    <span className="font-display font-bold text-xs truncate leading-tight">
+                      {opt.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* 1. Ekstra Saus Cocolan 25ml */}
           <div className="mt-3 pt-2.5 border-t border-[#EAE5D8]">

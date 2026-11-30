@@ -1,30 +1,31 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
-  createBasqueScorchedTexture,
-  createCustardCrossSectionTexture,
-  createBakedCrustTexture,
-  createKraftPaperTexture,
-  createSurfaceDetailMaps,
+  createBasqueScorchedTextureSet,
+  createCustardCrossSectionTextureSet,
+  createBakedCrustTextureSet,
+  createKraftPaperTextureSet,
+  createMintLeafTextureSet,
+  createBlueberryTextureSet,
 } from "../shaders/cheesecakeShaders";
 import { damp, easeOutCubic } from "@/lib/spring-physics";
 
 /**
  * Creates a parametric Sector BufferGeometry for a Basque Cheesecake.
  * Generates:
- * 1. Sunken concave scorched top surface with organic wavy rim
- * 2. Outer curved baked crust wall
+ * 1. Sunken concave scorched top surface with rolled shoulder, organic blisters & wavy rim
+ * 2. Outer curved baked crust wall with parchment-pleat displacement
  * 3. Bottom base plate
- * 4. Radial cut planes exposing the custard interior
+ * 4. Radial cut planes exposing the custard interior with subtle molten belly slump
  */
 function createCheesecakeSectorGeometry(
   startAngle: number,
   endAngle: number,
   radius = 2.1,
   height = 1.25,
-  sunkenDepth = 0.38,
-  angularSegments = 100,
-  radialSegments = 36,
+  sunkenDepth = 0.39,
+  angularSegments = 128,
+  radialSegments = 42,
 ): THREE.BufferGeometry {
   const positions: number[] = [];
   const normals: number[] = [];
@@ -32,17 +33,28 @@ function createCheesecakeSectorGeometry(
   const indices: number[] = [];
 
   const radiusAt = (theta: number) =>
-    radius * (1 + 0.009 * Math.sin(theta * 13) + 0.006 * Math.cos(theta * 23));
+    radius *
+    (1 +
+      0.011 * Math.sin(theta * 11 + 0.4) +
+      0.007 * Math.cos(theta * 19 - 0.8) +
+      0.004 * Math.sin(theta * 29));
+
   const getTopY = (r: number, theta: number) => {
     const normR = r / radius;
-    const depression = sunkenDepth * Math.pow(1 - normR, 1.6);
-    const rimRipple = 0.055 * Math.sin(theta * 9.0) * Math.pow(normR, 2);
-    return (
-      height -
-      depression +
-      rimRipple +
-      0.012 * Math.sin(r * 31 + theta * 17) * Math.sin(r * 23 - theta * 11)
-    );
+    const depression = sunkenDepth * Math.pow(1 - normR, 1.55);
+    const rimRipple =
+      (0.058 * Math.sin(theta * 9.0 + 0.3) +
+        0.024 * Math.cos(theta * 16.0 - 0.5)) *
+      Math.pow(normR, 2.2);
+    // Softened rolled shoulder bevel near outer edge
+    const shoulderBevel =
+      normR > 0.88 ? -0.042 * Math.pow((normR - 0.88) / 0.12, 2.0) : 0;
+    const blisterWave =
+      0.016 *
+      Math.sin(r * 27 + theta * 13) *
+      Math.cos(r * 19 - theta * 11) *
+      (1 - normR * 0.3);
+    return height - depression + rimRipple + shoulderBevel + blisterWave;
   };
 
   // 1. TOP SUNKEN CAP
@@ -52,12 +64,13 @@ function createCheesecakeSectorGeometry(
     for (let ai = 0; ai <= angularSegments; ai++) {
       const frac = ai / angularSegments;
       const theta = startAngle + frac * (endAngle - startAngle);
-      const x = ((r * radiusAt(theta)) / radius) * Math.sin(theta);
-      const z = ((r * radiusAt(theta)) / radius) * Math.cos(theta);
+      const scaleR = radiusAt(theta) / radius;
+      const x = r * scaleR * Math.sin(theta);
+      const z = r * scaleR * Math.cos(theta);
       const y = getTopY(r, theta);
 
       positions.push(x, y, z);
-      uvs.push(0.5 + x / (radius * 2.1), 0.5 + z / (radius * 2.1));
+      uvs.push(0.5 + x / (radius * 2.12), 0.5 + z / (radius * 2.12));
 
       const normR = r / radius;
       const slope = (sunkenDepth / radius) * 1.5 * (1 - normR);
@@ -87,11 +100,8 @@ function createCheesecakeSectorGeometry(
     for (let ai = 0; ai <= angularSegments; ai++) {
       const frac = ai / angularSegments;
       const theta = startAngle + frac * (endAngle - startAngle);
-      positions.push(
-        ((r * radiusAt(theta)) / radius) * Math.sin(theta),
-        0,
-        ((r * radiusAt(theta)) / radius) * Math.cos(theta),
-      );
+      const scaleR = radiusAt(theta) / radius;
+      positions.push(r * scaleR * Math.sin(theta), 0, r * scaleR * Math.cos(theta));
       uvs.push(
         0.5 + (r * Math.sin(theta)) / (radius * 2),
         0.5 + (r * Math.cos(theta)) / (radius * 2),
@@ -112,9 +122,9 @@ function createCheesecakeSectorGeometry(
     }
   }
 
-  // 3. OUTER CURVED CRUST WALL
+  // 3. OUTER CURVED CRUST WALL (with parchment-pleat displacement)
   const outerWallOffset = positions.length / 3;
-  const heightSegments = 24;
+  const heightSegments = 28;
   for (let hi = 0; hi <= heightSegments; hi++) {
     const v = hi / heightSegments;
     for (let ai = 0; ai <= angularSegments; ai++) {
@@ -122,13 +132,13 @@ function createCheesecakeSectorGeometry(
       const theta = startAngle + frac * (endAngle - startAngle);
       const topY = getTopY(radius, theta);
       const y = v * topY;
-      const bulge = 0.04 * Math.sin(v * Math.PI);
-      const r =
-        radiusAt(theta) +
-        bulge +
-        0.018 *
-          Math.sin(theta * 39 + v * 4 + Math.sin(theta * 11)) *
-          Math.sin(v * Math.PI);
+      const bulge = 0.048 * Math.sin(v * Math.PI);
+      const pleatPhase = theta * 38.0 + Math.sin(theta * 7.0) * 1.4 + v * 1.6;
+      const pleat =
+        0.026 *
+        Math.pow(0.5 + 0.5 * Math.sin(pleatPhase), 3.0) *
+        Math.sin(v * Math.PI);
+      const r = radiusAt(theta) + bulge + pleat;
 
       positions.push(r * Math.sin(theta), y, r * Math.cos(theta));
       uvs.push(frac, v);
@@ -147,7 +157,7 @@ function createCheesecakeSectorGeometry(
     }
   }
 
-  // 4. RADIAL CUT PLANES (Custard Cross-Section)
+  // 4. RADIAL CUT PLANES (Custard Cross-Section with subtle molten center belly)
   const addRadialCutPlane = (angle: number, isStartAngle: boolean) => {
     const cutOffset = positions.length / 3;
     const sinA = Math.sin(angle);
@@ -162,11 +172,15 @@ function createCheesecakeSectorGeometry(
         const r = u * radius;
         const topY = getTopY(r, angle);
         const y = v * topY;
+        const scaleR = radiusAt(angle) / radius;
+        // Molten creamy core gently bellies outward in the middle
+        const moltenBelly =
+          0.028 * Math.sin(v * Math.PI) * Math.max(0, 1 - u * 1.15);
 
         positions.push(
-          ((r * radiusAt(angle)) / radius) * sinA,
+          r * scaleR * sinA + nx * moltenBelly,
           y,
-          ((r * radiusAt(angle)) / radius) * cosA,
+          r * scaleR * cosA + nz * moltenBelly,
         );
         uvs.push(u, v);
         normals.push(nx, 0, nz);
@@ -218,37 +232,104 @@ function createCheesecakeSectorGeometry(
 }
 
 /**
- * Creates crinkled bakery parchment paper underneath the cake sector.
+ * Creates multi-ring crinkled bakery parchment paper with upturned ruffled collar
+ * underneath the cake sector.
  */
 function createParchmentPaperGeometry(
   startAngle: number,
   endAngle: number,
-  radius = 2.4,
+  radius = 2.46,
 ): THREE.BufferGeometry {
-  const segments = 48;
+  const angularSegments = 96;
+  const radialSegments = 14;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
 
-  positions.push(0, -0.015, 0);
-  uvs.push(0.5, 0.5);
+  for (let ri = 0; ri <= radialSegments; ri++) {
+    const rFrac = ri / radialSegments;
+    for (let ai = 0; ai <= angularSegments; ai++) {
+      const aFrac = ai / angularSegments;
+      const theta = startAngle + aFrac * (endAngle - startAngle);
+      const crinkle =
+        0.065 * Math.sin(theta * 15.0 + rFrac * 2.0) +
+        0.032 * Math.cos(theta * 29.0 - rFrac * 3.0);
+      const r = rFrac * (radius + crinkle * Math.pow(rFrac, 1.5));
+      const x = r * Math.sin(theta);
+      const z = r * Math.cos(theta);
 
-  for (let i = 0; i <= segments; i++) {
-    const frac = i / segments;
-    const theta = startAngle + frac * (endAngle - startAngle);
-    const crinkle =
-      0.08 * Math.sin(theta * 14.0) + 0.04 * Math.cos(theta * 27.0);
-    const r = radius + crinkle;
-    const x = r * Math.sin(theta);
-    const z = r * Math.cos(theta);
-    const y = 0.02 * Math.sin(theta * 9.0) - 0.01;
+      // Flat under cake, then curls up into an artisanal ruffled collar at rim
+      const edgeLift =
+        rFrac > 0.84 ? Math.pow((rFrac - 0.84) / 0.16, 1.8) * 0.14 : 0;
+      const waveY =
+        (0.022 * Math.sin(theta * 13.0) + 0.012 * Math.cos(theta * 23.0)) *
+        Math.pow(rFrac, 1.8);
+      const y = -0.012 + edgeLift + waveY;
 
-    positions.push(x, y, z);
-    uvs.push(0.5 + x / (radius * 2.2), 0.5 + z / (radius * 2.2));
+      positions.push(x, y, z);
+      uvs.push(0.5 + x / (radius * 2.15), 0.5 + z / (radius * 2.15));
+    }
   }
 
-  for (let i = 1; i <= segments; i++) {
-    indices.push(0, i, i + 1);
+  for (let ri = 0; ri < radialSegments; ri++) {
+    for (let ai = 0; ai < angularSegments; ai++) {
+      const a = ri * (angularSegments + 1) + ai;
+      const b = (ri + 1) * (angularSegments + 1) + ai;
+      const c = (ri + 1) * (angularSegments + 1) + (ai + 1);
+      const d = ri * (angularSegments + 1) + (ai + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/**
+ * Creates an organic arched, midrib-folded botanical mint leaf BufferGeometry.
+ */
+function createMintLeafGeometry(length = 0.58, width = 0.28): THREE.BufferGeometry {
+  const segL = 12;
+  const segW = 6;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let li = 0; li <= segL; li++) {
+    const v = li / segL; // 0 = base, 1 = tip
+    // Leaf silhouette width profile with subtle serration
+    const serration = 1 + 0.07 * Math.sin(v * Math.PI * 10);
+    const halfW = width * 0.5 * Math.sin(Math.pow(v, 0.72) * Math.PI) * serration;
+    const archY = Math.sin(v * Math.PI * 0.88) * 0.09 - Math.pow(v, 2.2) * 0.07;
+
+    for (let wi = 0; wi <= segW; wi++) {
+      const u = wi / segW; // 0..1 across width
+      const signedU = (u - 0.5) * 2; // -1..1
+      const x = signedU * halfW;
+      const z = v * length;
+      // Central midrib V-fold
+      const foldY = Math.abs(signedU) * 0.028 * Math.sin(v * Math.PI);
+      const y = archY + foldY;
+
+      positions.push(x, y, z);
+      uvs.push(u, v);
+    }
+  }
+
+  for (let li = 0; li < segL; li++) {
+    for (let wi = 0; wi < segW; wi++) {
+      const a = li * (segW + 1) + wi;
+      const b = (li + 1) * (segW + 1) + wi;
+      const c = (li + 1) * (segW + 1) + (wi + 1);
+      const d = li * (segW + 1) + (wi + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
   }
 
   const geom = new THREE.BufferGeometry();
@@ -327,7 +408,7 @@ export class ThreeCheesecakeEngine {
     this.renderer.setSize(width, height, false);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -336,9 +417,9 @@ export class ThreeCheesecakeEngine {
     this.scene = new THREE.Scene();
     const studio = new RoomEnvironment();
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const environment = pmrem.fromScene(studio, 0.05);
+    const environment = pmrem.fromScene(studio, 0.04);
     this.scene.environment = environment.texture;
-    this.scene.environmentIntensity = 0.3;
+    this.scene.environmentIntensity = 0.52;
     this.disposables.push(environment);
     studio.dispose();
     pmrem.dispose();
@@ -370,31 +451,38 @@ export class ThreeCheesecakeEngine {
   }
 
   private setupLighting() {
-    // Warm Ambient
-    const ambient = new THREE.AmbientLight(0xfaf7f2, 0.65);
+    // Warm Studio Ambient
+    const ambient = new THREE.AmbientLight(0xfcf8f2, 0.55);
     this.scene.add(ambient);
 
-    // Primary Amber Key Light
-    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.2);
-    keyLight.position.set(4.5, 7.0, 4.5);
+    // Primary Warm Bakery Key Light with Soft High-Res Shadows
+    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.35);
+    keyLight.position.set(4.5, 7.2, 4.5);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.bias = -0.0001;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.bias = -0.00015;
+    keyLight.shadow.normalBias = 0.02;
+    keyLight.shadow.radius = 3.5;
     this.scene.add(keyLight);
 
-    // Soft Fill Light
-    const fillLight = new THREE.DirectionalLight(0xffedd5, 0.8);
-    fillLight.position.set(-3.5, 2.5, 3.5);
+    // Soft Warm Fill Light
+    const fillLight = new THREE.DirectionalLight(0xffedd5, 0.85);
+    fillLight.position.set(-3.8, 2.6, 3.6);
     this.scene.add(fillLight);
 
+    // Warm Table-Bounce Fill from Below (illuminates lower crust & custard cut)
+    const bounceLight = new THREE.DirectionalLight(0xffdfc2, 0.45);
+    bounceLight.position.set(1.5, -2.5, 2.5);
+    this.scene.add(bounceLight);
+
     // Cool Silhouette Rim Light
-    const rimLight = new THREE.DirectionalLight(0xe2e8f0, 1.5);
-    rimLight.position.set(-4.5, 5.0, -4.5);
+    const rimLight = new THREE.DirectionalLight(0xe2e8f0, 1.55);
+    rimLight.position.set(-4.5, 5.2, -4.5);
     this.scene.add(rimLight);
 
-    // Berry Specular Point Light
-    const berryGlisten = new THREE.PointLight(0xffffff, 1.2, 8);
-    berryGlisten.position.set(0, 4.2, 0.5);
+    // Berry & Caramel Specular Accent Light
+    const berryGlisten = new THREE.PointLight(0xfffaf0, 1.35, 9);
+    berryGlisten.position.set(0.2, 4.2, 0.6);
     this.scene.add(berryGlisten);
   }
 
@@ -449,70 +537,81 @@ export class ThreeCheesecakeEngine {
   }
 
   private buildCheesecake() {
-    // In-memory Procedural Textures
-    const scorchedTexture = createBasqueScorchedTexture();
-    const custardTexture = createCustardCrossSectionTexture();
-    const bakedCrustTexture = createBakedCrustTexture();
-    const kraftTexture = createKraftPaperTexture();
+    // High-Resolution Procedural PBR Texture Sets
+    const scorchedSet = createBasqueScorchedTextureSet(1024);
+    const custardSet = createCustardCrossSectionTextureSet(1024, 512);
+    const crustSet = createBakedCrustTextureSet(1024, 512);
+    const kraftSet = createKraftPaperTextureSet(512);
 
     this.disposables.push(
-      scorchedTexture,
-      custardTexture,
-      bakedCrustTexture,
-      kraftTexture,
+      scorchedSet.map,
+      scorchedSet.normalMap,
+      scorchedSet.roughnessMap,
+      custardSet.map,
+      custardSet.normalMap,
+      custardSet.roughnessMap,
+      crustSet.map,
+      crustSet.normalMap,
+      crustSet.roughnessMap,
+      kraftSet.map,
+      kraftSet.normalMap,
+      kraftSet.roughnessMap,
     );
 
-    const topDetail = createSurfaceDetailMaps(scorchedTexture, 0.7);
-    const wallDetail = createSurfaceDetailMaps(bakedCrustTexture, 0.5);
-    const creamDetail = createSurfaceDetailMaps(custardTexture, 0.2);
-    this.disposables.push(
-      topDetail.bump,
-      topDetail.roughness,
-      wallDetail.bump,
-      wallDetail.roughness,
-      creamDetail.bump,
-      creamDetail.roughness,
-    );
-    // Shared Materials
+    // Shared Physically-Based Materials
     const cakeMaterial = new THREE.MeshPhysicalMaterial({
-      clearcoat: 0.14,
-      clearcoatRoughness: 0.6,
-      map: scorchedTexture,
+      map: scorchedSet.map,
+      normalMap: scorchedSet.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughness: 1,
-      roughnessMap: topDetail.roughness,
+      roughnessMap: scorchedSet.roughnessMap,
       metalness: 0,
-      bumpMap: topDetail.bump,
-      bumpScale: 0.065,
+      clearcoat: 0.24,
+      clearcoatRoughness: 0.36,
+      envMapIntensity: 0.65,
     });
 
-    const wallMaterial = new THREE.MeshStandardMaterial({
-      map: bakedCrustTexture,
+    const wallMaterial = new THREE.MeshPhysicalMaterial({
+      map: crustSet.map,
+      normalMap: crustSet.normalMap,
+      normalScale: new THREE.Vector2(0.9, 0.9),
       color: 0xffffff,
       roughness: 1,
-      roughnessMap: wallDetail.roughness,
-      bumpMap: wallDetail.bump,
-      bumpScale: 0.07,
+      roughnessMap: crustSet.roughnessMap,
+      clearcoat: 0.1,
+      clearcoatRoughness: 0.55,
+      envMapIntensity: 0.5,
     });
+
     const interiorMaterial = new THREE.MeshPhysicalMaterial({
-      map: custardTexture,
+      map: custardSet.map,
+      normalMap: custardSet.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
       color: 0xffffff,
-      roughness: 0.48,
-      bumpMap: creamDetail.bump,
-      bumpScale: 0.025,
-      clearcoat: 0.12,
-      clearcoatRoughness: 0.45,
+      roughness: 1,
+      roughnessMap: custardSet.roughnessMap,
+      clearcoat: 0.28,
+      clearcoatRoughness: 0.22,
+      sheen: 0.14,
+      sheenColor: new THREE.Color(0xfff5db),
+      sheenRoughness: 0.45,
+      envMapIntensity: 0.55,
     });
+
     const cakeMaterials = [cakeMaterial, wallMaterial, interiorMaterial];
-    this.disposables.push(wallMaterial, interiorMaterial);
+    this.disposables.push(cakeMaterial, wallMaterial, interiorMaterial);
+
     const parchmentMaterial = new THREE.MeshStandardMaterial({
-      map: kraftTexture,
-      roughness: 0.95,
+      map: kraftSet.map,
+      normalMap: kraftSet.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughness: 1,
+      roughnessMap: kraftSet.roughnessMap,
       metalness: 0.0,
-      color: 0xdec8ba,
+      color: 0xebd9ca,
       side: THREE.DoubleSide,
     });
-
-    this.disposables.push(cakeMaterial, parchmentMaterial);
+    this.disposables.push(parchmentMaterial);
 
     // Sector angles: 1 Whole Cake = 5 Slices (72 deg / 1.2566 rad each)
     const sliceAngle = (2 * Math.PI) / 5; // 72 deg
@@ -583,53 +682,85 @@ export class ThreeCheesecakeEngine {
   private createBerryCrown(forSliceOnly: boolean): THREE.Group {
     const group = new THREE.Group();
 
-    // Blackberry Drupelet Material
+    const blueberryTex = createBlueberryTextureSet(256);
+    const mintTex = createMintLeafTextureSet(256);
+    this.disposables.push(
+      blueberryTex.map,
+      blueberryTex.normalMap,
+      mintTex.map,
+      mintTex.normalMap,
+    );
+
+    // Blackberry Drupelet Material (deep glossy obsidian-plum)
     const blackberryMat = new THREE.MeshPhysicalMaterial({
-      color: 0x150512,
-      roughness: 0.42,
+      color: 0x160513,
+      roughness: 0.28,
       metalness: 0,
-      clearcoat: 0.25,
-      clearcoatRoughness: 0.4,
-      reflectivity: 0.45,
-      envMapIntensity: 0.25,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.18,
+      reflectivity: 0.55,
+      envMapIntensity: 0.45,
     });
     this.disposables.push(blackberryMat);
 
-    // Raspberry Drupelet Material
+    // Raspberry Drupelet Material (velvety micro-hair sheen)
     const raspberryMat = new THREE.MeshPhysicalMaterial({
-      color: 0xbe123c,
-      roughness: 0.35,
-      transmission: 0,
-      thickness: 0.5,
+      color: 0xb9123b,
+      roughness: 0.36,
+      sheen: 0.85,
+      sheenColor: new THREE.Color(0xffb5c8),
+      sheenRoughness: 0.55,
+      clearcoat: 0.15,
+      clearcoatRoughness: 0.4,
       ior: 1.45,
     });
     this.disposables.push(raspberryMat);
 
-    // Blueberry Material
-    const blueberryMat = new THREE.MeshStandardMaterial({
-      color: 0x222e3e,
-      roughness: 0.42,
+    // Blueberry Material (powdery waxy bloom + mottled normal map)
+    const blueberryMat = new THREE.MeshPhysicalMaterial({
+      map: blueberryTex.map,
+      normalMap: blueberryTex.normalMap,
+      normalScale: new THREE.Vector2(0.4, 0.4),
+      roughness: 0.48,
+      sheen: 0.85,
+      sheenColor: new THREE.Color(0xa6c1e2),
+      sheenRoughness: 0.58,
+      clearcoat: 0.1,
+      clearcoatRoughness: 0.6,
     });
     this.disposables.push(blueberryMat);
 
-    // Viscous Syrup Material
+    // Viscous Berry Coulis / Syrup Material
     const syrupMat = new THREE.MeshPhysicalMaterial({
-      color: 0x881337,
-      roughness: 0.06,
-      transmission: 0.72,
-      ior: 1.42,
+      color: 0x730c29,
+      roughness: 0.04,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      transmission: 0.62,
+      ior: 1.44,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.9,
     });
     this.disposables.push(syrupMat);
 
-    // Sage Mint Leaf Material
-    const mintMat = new THREE.MeshStandardMaterial({
-      color: 0x4d7c0f,
-      roughness: 0.55,
+    // Botanical Mint Leaf Material
+    const mintMat = new THREE.MeshPhysicalMaterial({
+      map: mintTex.map,
+      normalMap: mintTex.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.42,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.45,
       side: THREE.DoubleSide,
     });
     this.disposables.push(mintMat);
+
+    // Shared Berry Sepal / Stem Cap Material
+    const sepalMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4d24,
+      roughness: 0.78,
+    });
+    this.disposables.push(sepalMat);
 
     // Helper: Build a single blackberry
     const addBlackberry = (
@@ -642,7 +773,6 @@ export class ThreeCheesecakeEngine {
       berryGroup.rotation.set(...rot);
       berryGroup.scale.setScalar(scale);
 
-      // Receptacle
       const recGeo = new THREE.CylinderGeometry(0.07, 0.12, 0.32, 8);
       const recMat = new THREE.MeshStandardMaterial({
         color: 0x0c040b,
@@ -653,9 +783,8 @@ export class ThreeCheesecakeEngine {
       berryGroup.add(recMesh);
       this.disposables.push(recGeo, recMat);
 
-      // Instanced Drupelets
-      const count = 52;
-      const sphereGeo = new THREE.SphereGeometry(1, 10, 8);
+      const count = 64;
+      const sphereGeo = new THREE.SphereGeometry(1, 12, 10);
       this.disposables.push(sphereGeo);
       const instMesh = new THREE.InstancedMesh(sphereGeo, blackberryMat, count);
       instMesh.castShadow = true;
@@ -664,11 +793,14 @@ export class ThreeCheesecakeEngine {
       const goldenRatio = (1 + Math.sqrt(5)) / 2;
       for (let i = 0; i < count; i++) {
         const t = i / (count - 1);
-        const y = (1 - t) * 0.38 - 0.17;
+        const jitter = ((i * 37) % 11) / 11 - 0.5;
+        const y = (1 - t) * 0.38 - 0.17 + jitter * 0.012;
         const r = Math.sin(t * Math.PI * 0.85) * 0.22 + 0.04;
         const theta = 2 * Math.PI * goldenRatio * i;
         dummy.position.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
-        dummy.scale.setScalar(0.065 * (0.8 + 0.3 * Math.sin(t * Math.PI)));
+        dummy.scale.setScalar(
+          0.062 * (0.8 + 0.3 * Math.sin(t * Math.PI)) * (1 + jitter * 0.1),
+        );
         dummy.updateMatrix();
         instMesh.setMatrixAt(i, dummy.matrix);
       }
@@ -688,8 +820,8 @@ export class ThreeCheesecakeEngine {
       berryGroup.rotation.set(...rot);
       berryGroup.scale.setScalar(scale);
 
-      const count = 48;
-      const sphereGeo = new THREE.SphereGeometry(1, 10, 8);
+      const count = 58;
+      const sphereGeo = new THREE.SphereGeometry(1, 12, 10);
       this.disposables.push(sphereGeo);
       const instMesh = new THREE.InstancedMesh(sphereGeo, raspberryMat, count);
       instMesh.castShadow = true;
@@ -698,11 +830,14 @@ export class ThreeCheesecakeEngine {
       const goldenRatio = (1 + Math.sqrt(5)) / 2;
       for (let i = 0; i < count; i++) {
         const t = i / (count - 1);
-        const y = (1 - t) * 0.34 - 0.15;
+        const jitter = ((i * 29) % 13) / 13 - 0.5;
+        const y = (1 - t) * 0.34 - 0.15 + jitter * 0.01;
         const r = Math.sin(t * Math.PI * 0.88) * 0.24 + 0.06;
         const theta = 2 * Math.PI * goldenRatio * i;
         dummy.position.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
-        dummy.scale.setScalar(0.06 * (0.85 + 0.25 * Math.sin(t * Math.PI)));
+        dummy.scale.setScalar(
+          0.056 * (0.85 + 0.25 * Math.sin(t * Math.PI)) * (1 + jitter * 0.08),
+        );
         dummy.updateMatrix();
         instMesh.setMatrixAt(i, dummy.matrix);
       }
@@ -722,21 +857,18 @@ export class ThreeCheesecakeEngine {
       berryGroup.rotation.set(...rot);
       berryGroup.scale.setScalar(scale);
 
-      const sphereGeo = new THREE.SphereGeometry(0.19, 24, 16);
+      const sphereGeo = new THREE.SphereGeometry(0.19, 28, 20);
       this.disposables.push(sphereGeo);
       const mesh = new THREE.Mesh(sphereGeo, blueberryMat);
       mesh.scale.set(1.0, 0.88, 1.0);
       mesh.castShadow = true;
       berryGroup.add(mesh);
-      const calyxMaterial = new THREE.MeshStandardMaterial({
-        color: 0x48515b,
-        roughness: 0.85,
-      });
+
       const calyxGeometry = new THREE.SphereGeometry(0.018, 6, 4);
-      this.disposables.push(calyxMaterial, calyxGeometry);
+      this.disposables.push(calyxGeometry);
       for (let petal = 0; petal < 5; petal++) {
         const theta = (petal * Math.PI * 2) / 5;
-        const sepal = new THREE.Mesh(calyxGeometry, calyxMaterial);
+        const sepal = new THREE.Mesh(calyxGeometry, sepalMat);
         sepal.position.set(
           Math.cos(theta) * 0.035,
           0.164,
@@ -749,51 +881,97 @@ export class ThreeCheesecakeEngine {
       group.add(berryGroup);
     };
 
-    // Helper: Build a mint leaf
+    // Helper: Build an arched botanical mint leaf
     const addMintLeaf = (
       pos: [number, number, number],
       rot: [number, number, number],
       scale: number,
     ) => {
-      const leafGeo = new THREE.ConeGeometry(0.24, 0.6, 5);
+      const leafGeo = createMintLeafGeometry(0.56 * scale, 0.27 * scale);
       this.disposables.push(leafGeo);
       const leafMesh = new THREE.Mesh(leafGeo, mintMat);
       leafMesh.position.set(...pos);
       leafMesh.rotation.set(...rot);
-      leafMesh.scale.set(scale, scale * 0.3, scale);
+      leafMesh.castShadow = true;
       group.add(leafMesh);
     };
 
-    // Helper: Build syrup drip
+    // Helper: Build glossy coulis pool & syrup drip
+    const addSyrupPool = (
+      pos: [number, number, number],
+      scaleX: number,
+      scaleZ: number,
+    ) => {
+      const poolGeo = new THREE.SphereGeometry(0.18, 16, 12);
+      this.disposables.push(poolGeo);
+      const poolMesh = new THREE.Mesh(poolGeo, syrupMat);
+      poolMesh.position.set(...pos);
+      poolMesh.scale.set(scaleX, 0.16, scaleZ);
+      group.add(poolMesh);
+    };
+
     const addSyrupDrop = (pos: [number, number, number], scale: number) => {
-      const dropGeo = new THREE.SphereGeometry(0.12, 8, 8);
+      const dropGeo = new THREE.SphereGeometry(0.11, 12, 12);
       this.disposables.push(dropGeo);
       const dropMesh = new THREE.Mesh(dropGeo, syrupMat);
       dropMesh.position.set(...pos);
-      dropMesh.scale.set(scale, scale * 1.5, scale);
+      dropMesh.scale.set(scale, scale * 1.45, scale);
       group.add(dropMesh);
+    };
+
+    // Helper: Artisanal toasted crumb specks around berries
+    const addCrumbSpecks = (center: [number, number, number], count: number) => {
+      const crumbGeo = new THREE.DodecahedronGeometry(0.018, 0);
+      const crumbMat = new THREE.MeshStandardMaterial({
+        color: 0x7c431e,
+        roughness: 0.85,
+      });
+      this.disposables.push(crumbGeo, crumbMat);
+      const inst = new THREE.InstancedMesh(crumbGeo, crumbMat, count);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < count; i++) {
+        const ang = (i * 2.39996) % (Math.PI * 2);
+        const rad = 0.12 + ((i * 17) % 10) * 0.045;
+        dummy.position.set(
+          center[0] + Math.cos(ang) * rad,
+          center[1] - 0.06,
+          center[2] + Math.sin(ang) * rad,
+        );
+        dummy.rotation.set(i * 0.7, i * 1.1, i * 0.4);
+        dummy.scale.setScalar(0.6 + ((i * 7) % 5) * 0.2);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      group.add(inst);
     };
 
     if (forSliceOnly) {
       // Berry cluster sitting on the 1/5th detached slice
-      addRaspberry([1.0, 1.3, -0.3], [0.15, -0.4, 0.2], 0.95);
-      addBlueberry([1.22, 1.28, -0.52], [-0.1, 0.5, 0.1], 1.0);
-      addBlackberry([0.9, 1.32, -0.12], [0.2, 0.3, -0.1], 0.88);
-      addMintLeaf([1.12, 1.34, -0.22], [0.3, 0.9, -0.2], 0.85);
-      addSyrupDrop([1.0, 1.2, -0.26], 0.75);
+      addRaspberry([1.0, 1.28, -0.3], [0.15, -0.4, 0.2], 0.95);
+      addBlueberry([1.22, 1.26, -0.52], [-0.1, 0.5, 0.1], 1.0);
+      addBlackberry([0.9, 1.3, -0.12], [0.2, 0.3, -0.1], 0.88);
+      addMintLeaf([1.08, 1.26, -0.26], [0.2, 0.85, -0.15], 0.92);
+      addSyrupPool([1.04, 1.15, -0.3], 1.25, 0.95);
+      addSyrupDrop([1.0, 1.16, -0.26], 0.68);
+      addCrumbSpecks([1.05, 1.2, -0.32], 10);
     } else {
       // Crown berries distributed on the 4/5th base cake
-      addBlackberry([-0.35, 1.34, 0.45], [0.2, 0.4, -0.1], 1.15);
-      addRaspberry([-0.72, 1.32, -0.15], [-0.15, 0.8, 0.25], 1.05);
-      addBlueberry([-0.55, 1.29, 0.85], [0.1, -0.3, 0.2], 1.1);
-      addRaspberry([0.15, 1.35, -0.65], [0.3, -0.6, -0.2], 1.1);
-      addBlackberry([-0.25, 1.36, -0.55], [-0.2, 0.5, 0.1], 1.0);
-      addBlueberry([0.55, 1.31, -0.45], [0.05, 0.7, -0.15], 1.05);
-      addBlueberry([-0.85, 1.28, 0.35], [-0.2, 0.4, 0.1], 0.95);
-      addMintLeaf([-0.45, 1.38, 0.25], [-0.4, 1.2, 0.3], 1.0);
-      addMintLeaf([0.35, 1.35, -0.75], [0.5, -0.8, -0.4], 0.85);
-      addSyrupDrop([-0.68, 1.22, 0.65], 0.9);
-      addSyrupDrop([0.38, 1.24, -0.82], 0.8);
+      addBlackberry([-0.35, 1.32, 0.45], [0.2, 0.4, -0.1], 1.15);
+      addRaspberry([-0.72, 1.3, -0.15], [-0.15, 0.8, 0.25], 1.05);
+      addBlueberry([-0.55, 1.27, 0.85], [0.1, -0.3, 0.2], 1.1);
+      addRaspberry([0.15, 1.33, -0.65], [0.3, -0.6, -0.2], 1.1);
+      addBlackberry([-0.25, 1.34, -0.55], [-0.2, 0.5, 0.1], 1.0);
+      addBlueberry([0.55, 1.29, -0.45], [0.05, 0.7, -0.15], 1.05);
+      addBlueberry([-0.85, 1.26, 0.35], [-0.2, 0.4, 0.1], 0.95);
+      addMintLeaf([-0.42, 1.28, 0.22], [-0.18, 1.2, 0.25], 1.05);
+      addMintLeaf([0.32, 1.28, -0.72], [0.25, -0.8, -0.3], 0.9);
+      addMintLeaf([-0.72, 1.24, 0.55], [0.15, 2.1, -0.18], 0.82);
+      addSyrupPool([-0.45, 1.16, 0.35], 1.5, 1.1);
+      addSyrupPool([0.22, 1.17, -0.62], 1.3, 1.0);
+      addSyrupDrop([-0.68, 1.18, 0.65], 0.82);
+      addSyrupDrop([0.38, 1.19, -0.82], 0.72);
+      addCrumbSpecks([-0.35, 1.22, 0.2], 18);
     }
 
     return group;
