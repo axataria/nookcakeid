@@ -7,56 +7,86 @@ import { BASE_OPTION_LABELS } from "@/types/catalog";
 
 const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "6285156622944";
 
+type FulfillmentMethod = "delivery" | "pickup";
+
+const BASE_WA_LABELS = {
+  none: "Tanpa Base",
+  brownies: "Brownies",
+  ube: "Ube",
+} as const;
+
 export function CartDrawer() {
   const s = useCartStore();
   const [customerName, setCustomerName] = useState("");
+  const [fulfillment, setFulfillment] = useState<FulfillmentMethod>("delivery");
   const [nameError, setNameError] = useState(false);
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
 
   const getOrderSummaryText = () => {
     const trimmedName = customerName.trim();
+    const fulfillmentLabel =
+      fulfillment === "pickup"
+        ? "Ambil Sendiri (Pick-up)"
+        : "Kirim Kurir (Instant / Sameday)";
+
+    const itemLines = s.items.map((i, idx) => {
+      const details: string[] = [];
+      if (i.baseOption !== undefined) {
+        details.push(`   • Base: ${BASE_WA_LABELS[i.baseOption]}`);
+      }
+      if (i.selectedAddons.length > 0) {
+        details.push(
+          `   • Saus: ${i.selectedAddons.map((a) => a.name).join(", ")}`,
+        );
+      }
+      if (i.customNote) {
+        details.push(`   • Ucapan: "${i.customNote}"`);
+      }
+
+      const header = `${idx + 1}. *${i.name}* (x${i.quantity}) — ${formatRupiah(i.unitPrice * i.quantity)}`;
+      return details.length > 0 ? `${header}\n${details.join("\n")}` : header;
+    });
+
     return [
-      "Halo nook & cake! 🍰 Saya ingin memesan:",
-      ...(trimmedName ? ["", `Nama Pemesan: ${trimmedName}`] : []),
+      "Halo *nook & cake*! Saya ingin memesan:",
       "",
-      ...s.items.map(
-        (i, idx) =>
-          `${idx + 1}. ${i.name} (×${i.quantity}) - ${formatRupiah(i.unitPrice * i.quantity)}${
-            i.baseOption !== undefined
-              ? `\n   + Base: ${BASE_OPTION_LABELS[i.baseOption]}`
-              : ""
-          }${
-            i.selectedAddons.length
-              ? "\n   + Saus: " + i.selectedAddons.map((a) => a.name).join(", ")
-              : ""
-          }${i.customNote ? "\n   + Ucapan: " + i.customNote : ""}`
-      ),
+      ...(trimmedName ? [`*Pemesan:* ${trimmedName}`] : []),
+      `*Metode:* ${fulfillmentLabel}`,
       "",
-      `Total Produk: ${formatRupiah(s.getSubtotal())}`,
+      "*Detail Pesanan:*",
+      ...itemLines,
       "",
-      "Mohon konfirmasi ketersediaan, ongkir, dan metode pembayaran. Terima kasih!"
+      `*Total Produk:* ${formatRupiah(s.getSubtotal())}`,
+      "",
+      "Mohon konfirmasi ketersediaan, ongkir, dan metode pembayaran. Terima kasih!",
     ].join("\n");
   };
 
-  const openWhatsApp = () => {
+  const validateCustomerName = () => {
     if (!customerName.trim()) {
       setNameError(true);
-      document.getElementById("cart-customer-name")?.focus();
-      return;
+      const inputEl = document.getElementById("cart-customer-name");
+      inputEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+      inputEl?.focus();
+      return false;
     }
+    return true;
+  };
+
+  const getWhatsAppUrl = () => {
     const text = getOrderSummaryText();
-    const encoded = encodeURIComponent(text);
-    const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encoded}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+  };
+
+  const handleWhatsAppClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!validateCustomerName()) {
+      e.preventDefault();
+    }
   };
 
   async function copy() {
-    if (!customerName.trim()) {
-      setNameError(true);
-      document.getElementById("cart-customer-name")?.focus();
-      return;
-    }
+    if (!validateCustomerName()) return;
     const text = getOrderSummaryText();
     try {
       await navigator.clipboard.writeText(text);
@@ -214,6 +244,34 @@ export function CartDrawer() {
                     </p>
                   )}
                 </div>
+                <div className="mt-3 mb-3">
+                  <span className="block font-display font-bold text-xs text-[#00332A] mb-1.5">
+                    Metode Pengambilan
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: "delivery" as const, label: "Kirim Kurir" },
+                      { id: "pickup" as const, label: "Ambil Sendiri" },
+                    ].map((opt) => {
+                      const active = fulfillment === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setFulfillment(opt.id)}
+                          className={`px-3 py-2 rounded-xl border text-xs font-mono font-bold transition-colors ${
+                            active
+                              ? "bg-[#0E5B44]/10 border-[#0E5B44] text-[#00332A]"
+                              : "bg-[#FAF7F0] border-[#D9D3C5] text-[#2E4732] hover:border-[#0E5B44]/50"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <p className="caption">
                   Kemasan eco bagasse & sendok kayu sudah termasuk. Ongkir dan kurir dikonfirmasi bersama baker.
                 </p>
@@ -226,12 +284,27 @@ export function CartDrawer() {
             )}
           </div>
           {s.items.length > 0 && (
-            <div className="drawer-footer">
-              <button className="button primary" onClick={openWhatsApp}>
+            <div className="drawer-footer" data-vaul-no-drag>
+              {nameError && (
+                <p
+                  role="alert"
+                  className="text-[11px] font-mono font-bold text-[#BE123C] text-center"
+                >
+                  Mohon isi Nama Pemesan di atas terlebih dahulu ↑
+                </p>
+              )}
+              <a
+                href={getWhatsAppUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleWhatsAppClick}
+                className="button primary text-center"
+              >
                 Pesan via WhatsApp ↗
-              </button>
+              </a>
               <div className="flex gap-2 w-full">
                 <button
+                  type="button"
                   className="button secondary flex-1 text-xs"
                   onClick={copy}
                 >
