@@ -15,7 +15,7 @@ export default function HomePage() {
       <a className="skip-link font-mono" href="#main">
         Lewati ke konten
       </a>
-      <main id="main" className="min-h-screen bg-[#F4F1E8] text-[#00332A]">
+      <main id="main" className="min-h-screen overflow-x-clip bg-[#F4F1E8] text-[#00332A]">
         {/* 1. HERO WITH CUTTING MAT & DRAGGABLE STICKERS */}
         <CuttingMatHero />
 

@@ -123,7 +123,7 @@ export function CakeCard({
             </div>
 
             <div
-              className={`grid gap-2 ${
+              className={`grid gap-1.5 sm:gap-2 ${
                 baseOptions.length >= 3 ? "grid-cols-3" : "grid-cols-2"
               }`}
             >
@@ -135,24 +135,24 @@ export function CakeCard({
                     key={opt}
                     aria-pressed={isSelected}
                     onClick={() => setBaseOption(opt)}
-                    className={`flex items-center gap-1.5 p-2 rounded-xl border text-left transition-all ${
+                    className={`flex items-center justify-center sm:justify-start gap-1.5 px-2 py-2 sm:p-2 rounded-xl border text-left transition-all ${
                       isSelected
                         ? "bg-[#0E5B44]/8 border-[#0E5B44] shadow-sm text-[#00332A]"
                         : "bg-[#FAF7F0] border-[#D9D3C5] hover:border-[#0E5B44]/50 text-[#2E4732]"
                     }`}
                   >
                     <span
-                      className={`w-3.5 h-3.5 rounded-full shrink-0 flex items-center justify-center border ${
+                      className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0 flex items-center justify-center border ${
                         isSelected
                           ? "bg-[#0E5B44] border-[#0E5B44]"
                           : "bg-white border-[#D9D3C5]"
                       }`}
                     >
                       {isSelected && (
-                        <Check className="w-2.5 h-2.5 text-white stroke-[3]" />
+                        <Check className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-white stroke-[3]" />
                       )}
                     </span>
-                    <span className="font-display font-bold text-xs truncate leading-tight">
+                    <span className="font-display font-bold text-[11px] sm:text-xs leading-tight whitespace-nowrap">
                       {BASE_OPTION_LABELS[opt]}
                     </span>
                   </button>

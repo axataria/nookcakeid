@@ -81,7 +81,7 @@ export const PRODUCTS: Product[] = [
     sku: "CAKE-UBE-BASQUE-10CM",
     name: "The Ube Basque",
     variant: "BENTO",
-    price: 40000,
+    price: 45000,
     description:
       "Ube Burnt Basque cheesecake berlapis ube lembut dan cream cheese gurih dengan karamel panggang.",
     portion: "1 - 2 Orang",
