@@ -5,29 +5,15 @@ import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, CakeSlice, Calendar, Sparkles, X } from "lucide-react";
 
-const STORAGE_KEY = "nook-bento-price-notice-2026-12-01";
-
 export function PriceAnnouncementModal() {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const dismissed = sessionStorage.getItem(STORAGE_KEY);
-      if (!dismissed) {
-        setIsOpen(true);
-      }
-    } catch {
-      setIsOpen(true);
-    }
+    setIsOpen(true);
   }, []);
 
   const closeModal = () => {
     setIsOpen(false);
-    try {
-      sessionStorage.setItem(STORAGE_KEY, "1");
-    } catch {
-      // Ignore storage errors in restricted browsing modes.
-    }
   };
 
   useEffect(() => {
