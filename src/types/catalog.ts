@@ -1,5 +1,13 @@
 export type ProductVariant = 'BENTO' | 'SLICE' | 'WHOLE';
 
+export type BaseOption = 'none' | 'brownies' | 'ube';
+
+export const BASE_OPTION_LABELS: Record<BaseOption, string> = {
+  none: 'None',
+  brownies: 'Brownies',
+  ube: 'Ube',
+};
+
 export interface DippingSauce {
   id: string;
   name: string;
@@ -22,6 +30,8 @@ export interface Product {
   dimensions?: string;
   imageUrl: string;
   availableAddons: DippingSauce[];
+  availableBaseOptions?: BaseOption[];
+  defaultBaseOption?: BaseOption;
 }
 
 export interface CartItemAddon {
@@ -38,7 +48,7 @@ export interface CartItem {
   unitPrice: number;
   quantity: number;
   selectedAddons: CartItemAddon[];
-  withBrownies?: boolean;
+  baseOption?: BaseOption;
   customNote?: string;
 }
 

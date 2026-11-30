@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
+  BaseOption,
   CartItem,
   CartItemAddon,
   PreOrderSlot,
@@ -21,7 +22,7 @@ interface CartState {
     quantity?: number,
     addons?: CartItemAddon[],
     customNote?: string,
-    withBrownies?: boolean,
+    baseOption?: BaseOption,
   ) => void;
   updateQuantity: (cartItemId: string, quantity: number) => void;
   removeItem: (cartItemId: string) => void;
@@ -54,7 +55,7 @@ export const useCartStore = create<CartState>()(
         quantity = 1,
         addons = [],
         customNote = "",
-        withBrownies,
+        baseOption,
       ) => {
         const { items } = get();
         const units = (v: string) =>
@@ -68,18 +69,13 @@ export const useCartStore = create<CartState>()(
         )
           return;
 
-        // Unique identifier combining product ID, addons, brownies option, and notes
+        // Unique identifier combining product ID, addons, base option, and notes
         const addonKey = addons
           .map((a) => a.sauceId)
           .sort()
           .join("-");
-        const browniesKey =
-          withBrownies === undefined
-            ? ""
-            : withBrownies
-              ? "brownies"
-              : "nobrownies";
-        const cartItemId = `${product.id}-${addonKey}-${browniesKey}-${customNote.trim()}`;
+        const baseKey = baseOption ?? "";
+        const cartItemId = `${product.id}-${addonKey}-${baseKey}-${customNote.trim()}`;
 
         const existingIndex = items.findIndex(
           (i) => i.cartItemId === cartItemId,
@@ -102,7 +98,7 @@ export const useCartStore = create<CartState>()(
             unitPrice: itemPrice,
             quantity,
             selectedAddons: addons,
-            withBrownies,
+            baseOption,
             customNote: customNote.trim() || undefined,
           };
           set({ items: [...items, newItem], isCartDrawerOpen: true });

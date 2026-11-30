@@ -3,7 +3,12 @@ import { useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, Plus, Minus, Check } from "lucide-react";
-import { Product, CartItemAddon } from "@/types/catalog";
+import {
+  BASE_OPTION_LABELS,
+  BaseOption,
+  CartItemAddon,
+  Product,
+} from "@/types/catalog";
 import { useCartStore } from "@/store/useCartStore";
 import { formatRupiah } from "@/lib/format";
 
@@ -15,11 +20,17 @@ export function CakeCard({
   index?: number;
 }) {
   const { addItem, items } = useCartStore();
+  const baseOptions: BaseOption[] = product.availableBaseOptions ?? [
+    "brownies",
+    "none",
+  ];
+  const defaultBase: BaseOption =
+    product.defaultBaseOption ??
+    (product.variant === "BENTO" ? "brownies" : "none");
+
   const [quantity, setQuantity] = useState(1);
   const [addons, setAddons] = useState<CartItemAddon[]>([]);
-  const [withBrownies, setWithBrownies] = useState(
-    product.variant === "BENTO",
-  );
+  const [baseOption, setBaseOption] = useState<BaseOption>(defaultBase);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
@@ -38,7 +49,7 @@ export function CakeCard({
       return;
     }
     setError("");
-    addItem(product, quantity, addons, note, withBrownies);
+    addItem(product, quantity, addons, note, baseOption);
     setJustAdded(true);
     setIsOptionsOpen(false);
     setTimeout(() => setJustAdded(false), 1400);
@@ -100,30 +111,31 @@ export function CakeCard({
             {product.promoPrice ? " · Diskon 20%" : ""}
           </p>
 
-          {/* 0. Pilihan Dasar Brownies */}
+          {/* 0. Pilihan Base / Layer */}
           <div className="mt-3 pt-2.5 border-t border-[#EAE5D8]">
             <div className="flex items-center justify-between mb-2">
               <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#0E5B44]">
-                Dasar Brownies
+                Pilihan Base
               </span>
               <span className="font-mono text-[10px] text-[#0E5B44] bg-[#C4DE6E]/40 px-1.5 py-0.5 rounded font-bold">
-                {withBrownies ? "Pakai" : "Tanpa"}
+                {BASE_OPTION_LABELS[baseOption]}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { label: "Pakai Brownies", value: true },
-                { label: "Tanpa Brownies", value: false },
-              ].map((opt) => {
-                const isSelected = withBrownies === opt.value;
+            <div
+              className={`grid gap-2 ${
+                baseOptions.length >= 3 ? "grid-cols-3" : "grid-cols-2"
+              }`}
+            >
+              {baseOptions.map((opt) => {
+                const isSelected = baseOption === opt;
                 return (
                   <button
                     type="button"
-                    key={opt.label}
+                    key={opt}
                     aria-pressed={isSelected}
-                    onClick={() => setWithBrownies(opt.value)}
-                    className={`flex items-center gap-2 p-2 rounded-xl border text-left transition-all ${
+                    onClick={() => setBaseOption(opt)}
+                    className={`flex items-center gap-1.5 p-2 rounded-xl border text-left transition-all ${
                       isSelected
                         ? "bg-[#0E5B44]/8 border-[#0E5B44] shadow-sm text-[#00332A]"
                         : "bg-[#FAF7F0] border-[#D9D3C5] hover:border-[#0E5B44]/50 text-[#2E4732]"
@@ -141,7 +153,7 @@ export function CakeCard({
                       )}
                     </span>
                     <span className="font-display font-bold text-xs truncate leading-tight">
-                      {opt.label}
+                      {BASE_OPTION_LABELS[opt]}
                     </span>
                   </button>
                 );

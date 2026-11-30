@@ -39,7 +39,7 @@ export const PRODUCTS: Product[] = [
     sku: "CAKE-BURNT-CORNER-10CM",
     name: "The Burnt Corner",
     variant: "BENTO",
-    price: 35000,
+    price: 40000,
     description:
       "Cheesecake original dengan dasar brownies lembut dan bagian atas karamel panggang yang gurih manis.",
     portion: "1 - 2 Orang",
@@ -53,7 +53,7 @@ export const PRODUCTS: Product[] = [
     sku: "CAKE-MATCHA-BASQUE-10CM",
     name: "The Matcha Basque",
     variant: "BENTO",
-    price: 40000,
+    price: 45000,
     description:
       "Cheesecake matcha dengan rasa teh hijau yang seimbang, dipadu dasar brownies lembut.",
     portion: "1 - 2 Orang",
@@ -67,7 +67,7 @@ export const PRODUCTS: Product[] = [
     sku: "CAKE-CHOCO-BASQUE-10CM",
     name: "The Choco Basque",
     variant: "BENTO",
-    price: 40000,
+    price: 45000,
     description:
       "Cheesecake cokelat pekat yang lumer dengan dasar brownies cokelat.",
     portion: "1 - 2 Orang",
@@ -75,6 +75,22 @@ export const PRODUCTS: Product[] = [
     dimensions: "10 cm",
     imageUrl: "/products/bento-choco.webp",
     availableAddons: DIPPING_SAUCES,
+  },
+  {
+    id: "prod-ube-basque",
+    sku: "CAKE-UBE-BASQUE-10CM",
+    name: "The Ube Basque",
+    variant: "BENTO",
+    price: 40000,
+    description:
+      "Ube Burnt Basque cheesecake berlapis ube lembut dan cream cheese gurih dengan karamel panggang.",
+    portion: "1 - 2 Orang",
+    weightGrams: 290,
+    dimensions: "10 cm",
+    imageUrl: "/products/bento-ube.webp",
+    availableAddons: DIPPING_SAUCES,
+    availableBaseOptions: ["none", "brownies", "ube"],
+    defaultBaseOption: "ube",
   },
 ];
 

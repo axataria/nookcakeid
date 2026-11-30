@@ -98,7 +98,7 @@ export function PriceAnnouncementModal() {
               <div className="p-5 sm:p-7">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-[#D97706]/30 bg-[#FEF3C7] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#B45309] sm:px-3 sm:py-1">
                   <Calendar className="h-3.5 w-3.5" />
-                  <span>Mulai 1 Des 2026</span>
+                  <span>Berlaku sekarang</span>
                 </div>
 
                 <h2
@@ -113,12 +113,9 @@ export function PriceAnnouncementModal() {
                   className="mt-2 text-[13px] leading-relaxed text-[#2E4732] sm:mt-2.5 sm:text-sm"
                 >
                   Kabar dari dapur nook! Biar makin cantik buat hadiah dan makin
-                  lumer di setiap suapan, kami perbarui bahan sekaligus packaging
-                  Bento Cake. Mulai{" "}
-                  <strong className="font-bold text-[#00332A]">
-                    1 Desember 2026
-                  </strong>
-                  , ada penyesuaian harga{" "}
+                  lumer di setiap suapan, kami sudah memperbarui bahan sekaligus
+                  packaging Bento Cake. Harga semua varian Bento Cake kini
+                  menyesuaikan{" "}
                   <strong className="font-bold text-[#B45309]">
                     +Rp 5.000
                   </strong>{" "}
@@ -137,7 +134,7 @@ export function PriceAnnouncementModal() {
                 </div>
 
                 <p className="mt-3 font-mono text-[11px] text-[#687E6C] sm:mt-3.5">
-                  Mau stok duluan di harga lama? Order sebelum 1 Desember yuk!
+                  Harga di menu sudah termasuk penyesuaian terbaru. Yuk cobain!
                 </p>
 
                 {/* Actions */}

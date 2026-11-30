@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Drawer } from "vaul";
 import { useCartStore } from "@/store/useCartStore";
 import { formatRupiah } from "@/lib/format";
+import { BASE_OPTION_LABELS } from "@/types/catalog";
 
 const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "6285156622944";
 
@@ -22,8 +23,8 @@ export function CartDrawer() {
       ...s.items.map(
         (i, idx) =>
           `${idx + 1}. ${i.name} (×${i.quantity}) - ${formatRupiah(i.unitPrice * i.quantity)}${
-            i.withBrownies !== undefined
-              ? `\n   + Brownies: ${i.withBrownies ? "Pakai Brownies" : "Tanpa Brownies"}`
+            i.baseOption !== undefined
+              ? `\n   + Base: ${BASE_OPTION_LABELS[i.baseOption]}`
               : ""
           }${
             i.selectedAddons.length
@@ -105,10 +106,10 @@ export function CartDrawer() {
                 {s.items.map((i) => (
                   <article className="cart-item" key={i.cartItemId}>
                     <h3>{i.name}</h3>
-                    {i.withBrownies !== undefined && (
+                    {i.baseOption !== undefined && (
                       <div className="flex flex-wrap gap-1 mt-1 mb-1">
                         <span className="inline-flex items-center gap-1 text-[10px] font-mono bg-[#FAF7F0] border border-[#D9D3C5] px-1.5 py-0.5 rounded text-[#2E4732] font-bold">
-                          {i.withBrownies ? "✓ Pakai Brownies" : "✕ Tanpa Brownies"}
+                          Base: {BASE_OPTION_LABELS[i.baseOption]}
                         </span>
                       </div>
                     )}
