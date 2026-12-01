@@ -22,6 +22,8 @@ export type ParsedAction =
       customerName: string;
       slotDate: string;
       slotLabel: string;
+      deliveryMethod: "DELIVERY" | "PICKUP";
+      deliveryLabel: string;
       status?: "CONFIRMED_SLOT" | "DELIVERED";
       isHistorical?: boolean;
       items: {
@@ -29,6 +31,7 @@ export type ParsedAction =
         productName: string;
         quantity: number;
         unitPrice: number;
+        baseOption?: "none" | "brownies" | "ube";
       }[];
       totalAmount: number;
       corrections: CorrectionNote[];
@@ -135,6 +138,9 @@ const PRODUCT_KEYWORDS: {
   { keyword: "coklat", sku: "CAKE-CHOCO-BASQUE-10CM", productName: "The Choco Basque", unitPrice: FINANCIAL_MASTER["CAKE-CHOCO-BASQUE-10CM"].sellingPrice },
   { keyword: "cokelat", sku: "CAKE-CHOCO-BASQUE-10CM", productName: "The Choco Basque", unitPrice: FINANCIAL_MASTER["CAKE-CHOCO-BASQUE-10CM"].sellingPrice },
   { keyword: "chocolatos", sku: "CAKE-CHOCO-BASQUE-10CM", productName: "The Choco Basque", unitPrice: FINANCIAL_MASTER["CAKE-CHOCO-BASQUE-10CM"].sellingPrice },
+  { keyword: "ube", sku: "CAKE-UBE-BASQUE-10CM", productName: "The Ube Basque", unitPrice: FINANCIAL_MASTER["CAKE-UBE-BASQUE-10CM"].sellingPrice },
+  { keyword: "taro", sku: "CAKE-UBE-BASQUE-10CM", productName: "The Ube Basque", unitPrice: FINANCIAL_MASTER["CAKE-UBE-BASQUE-10CM"].sellingPrice },
+  { keyword: "ubebasque", sku: "CAKE-UBE-BASQUE-10CM", productName: "The Ube Basque", unitPrice: FINANCIAL_MASTER["CAKE-UBE-BASQUE-10CM"].sellingPrice },
   { keyword: "ganache", sku: "SAUCE-CHOCOLATE-25ML", productName: "Chocolate Ganache (25ml)", unitPrice: FINANCIAL_MASTER["SAUCE-CHOCOLATE-25ML"].sellingPrice },
   { keyword: "strawberry", sku: "SAUCE-STRAWBERRY-25ML", productName: "Selai Strawberry (25ml)", unitPrice: FINANCIAL_MASTER["SAUCE-STRAWBERRY-25ML"].sellingPrice },
   { keyword: "stroberi", sku: "SAUCE-STRAWBERRY-25ML", productName: "Selai Strawberry (25ml)", unitPrice: FINANCIAL_MASTER["SAUCE-STRAWBERRY-25ML"].sellingPrice },
@@ -172,6 +178,8 @@ const MATERIAL_KEYWORDS: {
   { keyword: "chocolatos", materialId: "mat-chocolatos", materialName: "Chocolatos Drink (Sachet)", baseUnit: "PIECE" },
   { keyword: "coklat", materialId: "mat-chocolatos", materialName: "Chocolatos Drink (Sachet)", baseUnit: "PIECE" },
   { keyword: "choco", materialId: "mat-chocolatos", materialName: "Chocolatos Drink (Sachet)", baseUnit: "PIECE" },
+  { keyword: "ube", materialId: "mat-ube", materialName: "Bubuk Ube / Taro", baseUnit: "GRAM" },
+  { keyword: "taro", materialId: "mat-ube", materialName: "Bubuk Ube / Taro", baseUnit: "GRAM" },
   { keyword: "bento", materialId: "mat-box-bento", materialName: "Packaging Box Bento", baseUnit: "PIECE" },
   { keyword: "box", materialId: "mat-box-bento", materialName: "Packaging Box Bento", baseUnit: "PIECE" },
   { keyword: "pack", materialId: "mat-box-bento", materialName: "Packaging Box Bento", baseUnit: "PIECE" },
@@ -419,17 +427,37 @@ function parseRestockSegment(
     }
   }
 
+function getDefaultBaseOption(sku: string): "none" | "brownies" | "ube" | undefined {
+  if (!sku.startsWith("CAKE-")) return undefined;
+  if (sku === "CAKE-UBE-BASQUE-10CM") return "ube";
+  if (sku.includes("WHOLE")) return "none";
+  return "brownies";
+}
+
+function parseBaseToken(tok: string): "none" | "brownies" | "ube" | null {
+  const clean = tok.toLowerCase();
+  if (clean === "none" || clean === "tanpa" || clean === "polos" || clean === "no") return "none";
+  if (clean === "brownies" || clean === "brownie") return "brownies";
+  if (clean === "ube" || clean === "taro") return "ube";
+  return null;
+}
+
 function parseOrderTokens(
   orderTokens: string[],
   corrections: CorrectionNote[],
 ): ParsedAction | null {
   let slotDate = getDateOffset(0);
   let slotLabel = "Hari Ini";
+  let deliveryMethod: "DELIVERY" | "PICKUP" = "PICKUP";
+  let deliveryLabel = "Ambil Sendiri";
   let isHistorical = false;
-  const itemsMap = new Map<
-    string,
-    { sku: string; productName: string; quantity: number; unitPrice: number }
-  >();
+  const rawItems: {
+    sku: string;
+    productName: string;
+    quantity: number;
+    unitPrice: number;
+    baseOption?: "none" | "brownies" | "ube";
+  }[] = [];
   const nameTokens: string[] = [];
   let pendingQty = 1;
   let seenFirstItem = false;
@@ -440,6 +468,16 @@ function parseOrderTokens(
 
     if (["lama", "histori", "history", "selesai", "lunas", "done"].includes(tokLower)) {
       isHistorical = true;
+      continue;
+    }
+    if (["kurir", "kirim", "antar", "delivery", "instant", "sameday", "gosend", "grab"].includes(tokLower)) {
+      deliveryMethod = "DELIVERY";
+      deliveryLabel = "Kirim Kurir";
+      continue;
+    }
+    if (["ambil", "pickup", "pick-up", "sendiri", "self"].includes(tokLower)) {
+      deliveryMethod = "PICKUP";
+      deliveryLabel = "Ambil Sendiri";
       continue;
     }
     if (tokLower === "kemarin") {
@@ -480,13 +518,47 @@ function parseOrderTokens(
       continue;
     }
 
+    // Base option modifier: "base ube", "base brownies", "base none", "tanpa base", "polos"
+    const lastItem = rawItems[rawItems.length - 1];
+    if (tokLower === "base" && lastItem && lastItem.sku.startsWith("CAKE-")) {
+      const nextTok = orderTokens[i + 1];
+      const nextBase = nextTok ? parseBaseToken(nextTok) : null;
+      if (nextBase) {
+        lastItem.baseOption = nextBase;
+        i++;
+        if (nextTok.toLowerCase() === "tanpa" && orderTokens[i + 1]?.toLowerCase() === "base") {
+          i++;
+        }
+      }
+      continue;
+    }
+    if ((tokLower === "tanpa" && orderTokens[i + 1]?.toLowerCase() === "base") || tokLower === "polos") {
+      if (lastItem && lastItem.sku.startsWith("CAKE-")) {
+        lastItem.baseOption = "none";
+      }
+      if (tokLower === "tanpa") i++;
+      continue;
+    }
+    if (seenFirstItem && lastItem && lastItem.sku.startsWith("CAKE-")) {
+      const inlineBase = parseBaseToken(tokLower);
+      if (inlineBase && tokLower !== "ube" && tokLower !== "taro") {
+        lastItem.baseOption = inlineBase;
+        continue;
+      }
+    }
+
+    // Ignore filler words from product names or WhatsApp template
+    if (["the", "basque", "cake", "metode", "detail", "pesanan", "saus", "ucapan", "produk", "total"].includes(tokLower)) {
+      continue;
+    }
+
     if (/^\d{1,2}$/.test(tokLower)) {
       pendingQty = parseInt(tokLower, 10);
       seenFirstItem = true;
       continue;
     }
 
-    const qtyX = tokLower.match(/^(\d{1,2})x$/);
+    const qtyX = tokLower.match(/^(\d{1,2})x$/) || tokLower.match(/^x(\d{1,2})$/);
     if (qtyX) {
       pendingQty = parseInt(qtyX[1], 10);
       seenFirstItem = true;
@@ -499,19 +571,15 @@ function parseOrderTokens(
       if (foundProd.wasCorrected) {
         corrections.push({ original: tok, correctedTo: foundProd.match.productName });
       }
-      const existing = itemsMap.get(foundProd.match.sku);
       const fin = FINANCIAL_MASTER[foundProd.match.sku];
       const unitPrice = fin?.promoPrice || fin?.sellingPrice || foundProd.match.unitPrice;
-      if (existing) {
-        existing.quantity += pendingQty;
-      } else {
-        itemsMap.set(foundProd.match.sku, {
-          sku: foundProd.match.sku,
-          productName: foundProd.match.productName,
-          quantity: pendingQty,
-          unitPrice,
-        });
-      }
+      rawItems.push({
+        sku: foundProd.match.sku,
+        productName: foundProd.match.productName,
+        quantity: pendingQty,
+        unitPrice,
+        baseOption: getDefaultBaseOption(foundProd.match.sku),
+      });
       pendingQty = 1;
       continue;
     }
@@ -521,7 +589,28 @@ function parseOrderTokens(
     }
   }
 
-  const items = Array.from(itemsMap.values());
+  // Merge items with identical (sku, baseOption)
+  const mergedMap = new Map<
+    string,
+    {
+      sku: string;
+      productName: string;
+      quantity: number;
+      unitPrice: number;
+      baseOption?: "none" | "brownies" | "ube";
+    }
+  >();
+  for (const it of rawItems) {
+    const key = `${it.sku}::${it.baseOption ?? ""}`;
+    const existing = mergedMap.get(key);
+    if (existing) {
+      existing.quantity += it.quantity;
+    } else {
+      mergedMap.set(key, { ...it });
+    }
+  }
+
+  const items = Array.from(mergedMap.values());
   if (items.length === 0) return null;
 
   const customerName = nameTokens.length
@@ -533,6 +622,8 @@ function parseOrderTokens(
     customerName,
     slotDate,
     slotLabel,
+    deliveryMethod,
+    deliveryLabel,
     status: isHistorical ? "DELIVERED" : "CONFIRMED_SLOT",
     isHistorical,
     items,
@@ -558,10 +649,19 @@ function parseOrderTokens(
     if (parsedOrder) return parsedOrder;
   }
 
-  // 5. WhatsApp / Paste-Order fallback (e.g., "Nama: Ani\nPesan: 2 ori 1 matcha\nBesok")
+  // 5. WhatsApp / Paste-Order fallback (including CartDrawer.tsx template)
   const cleanedWaText = trimmed
-    .replace(/\b(nama|pemesan|customer|pesan|pesanan|order|slot|tanggal|jadwal)\s*:/gi, " ")
-    .replace(/[*•\-\/,]+/g, " ");
+    .replace(/halo\s+\*?nook\s*&\s*cake\*?!?\s*saya\s+ingin\s+memesan\s*:?/gi, " ")
+    .replace(/mohon\s+konfirmasi[\s\S]*$/gi, " ")
+    .replace(/\*?total\s+produk\*?\s*:?\s*rp\.?\s*[\d.,]+/gi, " ")
+    .replace(/[—–-]\s*rp\.?\s*[\d.,]+/gi, " ")
+    .replace(/\b(ucapan)\s*:\s*"[^"]*"/gi, " ")
+    .replace(/\((x\d+)\)/gi, "$1")
+    .replace(/^\s*\d+\.\s+/gm, " ")
+    .replace(/\((?:25ml|10\s*cm|18\s*cm|instant\s*\/\s*sameday|pick-?up)\)/gi, " ")
+    .replace(/\b(nama|pemesan|customer|pesan|pesanan|order|slot|tanggal|jadwal|metode|detail\s+pesanan|saus)\s*:/gi, " ")
+    .replace(/base\s*:\s*/gi, " base ")
+    .replace(/[*•\-\/,()]+/g, " ");
   const waTokens = cleanedWaText.split(/\s+/).filter(Boolean);
   if (waTokens.length >= 2) {
     const parsedWa = parseOrderTokens(waTokens, corrections);
@@ -571,6 +671,6 @@ function parseOrderTokens(
   return {
     type: "UNKNOWN",
     rawText: rawInput,
-    hint: "Contoh perintah: 'order Budi 2 bento 1 matcha besok' · 'masuk calf 200g 2pcs 48000' · 'opex listrik 350rb' · 'cek laba'",
+    hint: "Contoh perintah: 'order Budi 2 ube base brownies 1 ori tanpa base kurir besok' · 'masuk ube 200g 24rb' · 'opex listrik 350rb' · 'cek laba'",
   };
 }

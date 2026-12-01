@@ -128,6 +128,17 @@ export const FINANCIAL_MASTER: Record<string, ProductFinancials> = {
     grossProfit: 17382,
     grossMarginPct: 38.63,
   },
+  'CAKE-UBE-BASQUE-10CM': {
+    sku: 'CAKE-UBE-BASQUE-10CM',
+    name: 'The Ube Basque (10 cm)',
+    sellingPrice: 45000,
+    foodCost: 20278,
+    packagingCost: 2490,
+    overheadCost: 1400,
+    totalHpp: 24168,
+    grossProfit: 20832,
+    grossMarginPct: 46.29,
+  },
   'SAUCE-CHOCOLATE-25ML': {
     sku: 'SAUCE-CHOCOLATE-25ML',
     name: 'Chocolate Ganache (25ml)',
@@ -156,10 +167,45 @@ export const ACTIVE_CATALOG_SKUS = [
   'CAKE-BURNT-CORNER-10CM',
   'CAKE-MATCHA-BASQUE-10CM',
   'CAKE-CHOCO-BASQUE-10CM',
+  'CAKE-UBE-BASQUE-10CM',
   'CAKE-WHOLE-18CM',
   'SAUCE-CHOCOLATE-25ML',
   'SAUCE-STRAWBERRY-25ML',
 ] as const;
+
+const BROWNIES_BASE_HPP_DELTA = 3950; // 0.25 pcs Pondan (3.500) + 0.25 telur (450)
+const UBE_LAYER_HPP_DELTA = 1800; // 15g Bubuk Ube / Taro
+
+/**
+ * Adjusts unit HPP based on selected base option (none, brownies, ube).
+ */
+export function getAdjustedUnitHpp(
+  sku: string,
+  baseOption?: 'none' | 'brownies' | 'ube'
+): number {
+  const fin = FINANCIAL_MASTER[sku];
+  if (!fin) return 0;
+  if (!baseOption) return fin.totalHpp;
+
+  const isWhole = sku.includes('WHOLE');
+  if (isWhole) {
+    if (baseOption === 'brownies') return fin.totalHpp + BROWNIES_BASE_HPP_DELTA * 4;
+    if (baseOption === 'ube') return fin.totalHpp + UBE_LAYER_HPP_DELTA * 4;
+    return fin.totalHpp;
+  }
+
+  if (sku === 'CAKE-UBE-BASQUE-10CM') {
+    if (baseOption === 'brownies') return fin.totalHpp + BROWNIES_BASE_HPP_DELTA;
+    return fin.totalHpp;
+  }
+
+  if (sku.startsWith('CAKE-')) {
+    if (baseOption === 'none') return Math.max(0, fin.totalHpp - BROWNIES_BASE_HPP_DELTA);
+    if (baseOption === 'ube') return Math.max(0, fin.totalHpp - BROWNIES_BASE_HPP_DELTA + UBE_LAYER_HPP_DELTA);
+  }
+
+  return fin.totalHpp;
+}
 
 export const MONTHLY_FIXED_OPEX = 1250000; // Rp 1.250.000 / month (Electricity, WiFi, Chiller, Domain)
 export const BEP_MONTHLY_BENTO_UNITS = 144; // Titik impas operasional (Rp 1.250.000 / Rp 8.682)

@@ -69,10 +69,16 @@ interface ChatMessage {
   status?: "pending" | "saved" | "cancelled";
 }
 
+const BASE_BADGE_LABELS: Record<string, string> = {
+  none: "Tanpa Base",
+  brownies: "Base Brownies",
+  ube: "Base Ube",
+};
+
 const SHORTCUTS = [
-  { label: "+ Order", template: "order Budi 2 bento 1 matcha besok" },
+  { label: "+ Order Ube", template: "order Budi 2 ube base brownies 1 ori tanpa base kurir besok" },
   { label: "+ Order Lama", template: "order lama Budi 2 ori 1 matcha 15/11" },
-  { label: "+ Stok", template: "masuk calf 200g 24rb, fibercreme 100g 16rb" },
+  { label: "+ Stok", template: "masuk ube 250g 30rb, calf 200g 24rb" },
   { label: "+ OPEX", template: "opex listrik 350rb" },
   { label: "Cek Laba", template: "cek laba", autoSend: true },
   { label: "Cek BEP", template: "cek bep", autoSend: true },
@@ -154,7 +160,7 @@ export function QuickChatPanel({
           queryResult: data.queryResult,
           status:
             data.parsed &&
-            ["ORDER", "RESTOCK", "OPEX", "EQUITY"].includes(data.parsed.type)
+            ["ORDER", "RESTOCK", "RESTOCK_BATCH", "ORDER_STATUS", "OPEX", "EQUITY"].includes(data.parsed.type)
               ? "pending"
               : undefined,
         },
@@ -321,19 +327,31 @@ export function QuickChatPanel({
                             </div>
                           )}
                           <div className="text-xs font-mono bg-[#FAF7F2] p-2.5 rounded-xl border border-[#E8E1D5] space-y-1">
-                            <div>
-                              Pemesan:{" "}
-                              <strong className="text-[#00332A]">
-                                {msg.parsed.customerName}
-                              </strong>
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span>
+                                Pemesan:{" "}
+                                <strong className="text-[#00332A]">
+                                  {msg.parsed.customerName}
+                                </strong>
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-white border border-[#D9D3C5] text-[10px] font-bold text-[#2E4732]">
+                                {msg.parsed.deliveryLabel}
+                              </span>
                             </div>
                             {msg.parsed.items.map((it) => (
                               <div
-                                key={it.sku}
-                                className="flex justify-between text-[#2E4732]"
+                                key={`${it.sku}-${it.baseOption ?? "default"}`}
+                                className="flex justify-between items-center gap-2 text-[#2E4732]"
                               >
-                                <span>
-                                  {it.quantity}× {it.productName}
+                                <span className="flex items-center gap-1.5 flex-wrap">
+                                  <span>
+                                    {it.quantity}× {it.productName}
+                                  </span>
+                                  {it.baseOption && (
+                                    <span className="px-1.5 py-0.5 rounded bg-white border border-[#D9D3C5] text-[10px] text-[#0E5B44] font-bold">
+                                      {BASE_BADGE_LABELS[it.baseOption] || it.baseOption}
+                                    </span>
+                                  )}
                                 </span>
                                 <span>
                                   {formatRupiah(it.unitPrice * it.quantity)}

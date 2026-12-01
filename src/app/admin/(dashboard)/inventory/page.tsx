@@ -35,7 +35,7 @@ interface StockLedgerItem {
 interface DashboardOrder {
   id: string;
   status: string;
-  items: { sku: string; quantity: number }[];
+  items: { sku: string; quantity: number; baseOption?: 'none' | 'brownies' | 'ube' }[];
 }
 
 const CODE_TO_BOM_MAP: Record<string, string> = {
@@ -50,6 +50,7 @@ const CODE_TO_BOM_MAP: Record<string, string> = {
   'RM-GARAM': 'RAW-GARAM',
   'RM-MATCHA': 'RAW-ZENLATTE-MATCHA',
   'RM-CHOCOLATOS': 'RAW-CHOCOLATOS',
+  'RM-UBE': 'RAW-UBE',
   'PK-BENTO': 'PKG-BOX-BAGASSE',
   'PK-SENDOK': 'PKG-SENDOK-KAYU',
 };
@@ -117,7 +118,7 @@ export default function InventoryPage() {
     (o) => o.status !== 'CANCELLED' && o.status !== 'DELIVERED'
   );
   const aggregatedItems = activeOrders.flatMap((o) =>
-    o.items.map((it) => ({ sku: it.sku, quantity: it.quantity }))
+    o.items.map((it) => ({ sku: it.sku, quantity: it.quantity, baseOption: it.baseOption }))
   );
 
   const mrpList = calculateMRPRequirements(aggregatedItems, stockLedger);

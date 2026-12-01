@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
         stockLedger[m.code] = m.currentStock;
       }
       const orderItems = upcomingOrders.flatMap((o) =>
-        o.items.map((it) => ({ sku: it.sku, quantity: it.quantity })),
+        o.items.map((it) => ({ sku: it.sku, quantity: it.quantity, baseOption: it.baseOption })),
       );
       const ovenItems = orderItems.map((it) => ({
         variant: (it.sku.includes("WHOLE")

@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
       const order = await createQuickOrder({
         customerName: action.customerName,
         slotDate: action.slotDate,
+        deliveryMethod: action.deliveryMethod,
         items: action.items,
         status: action.status,
         notes: action.isHistorical

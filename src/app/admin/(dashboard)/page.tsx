@@ -53,10 +53,11 @@ interface DashboardData {
     id: string;
     orderNumber: string;
     customerName: string;
+    deliveryMethod: string;
     slotDate: string;
     totalAmount: number;
     status: OrderStatus;
-    items: { productName: string; quantity: number }[];
+    items: { productName: string; quantity: number; baseOption?: string }[];
   }[];
   rawMaterials: {
     id: string;
@@ -463,10 +464,19 @@ export default function AdminDashboardPage() {
                       >
                         {badge.label}
                       </span>
+                      <span className="px-2 py-0.5 rounded-full bg-white border border-[#D9D3C5] text-[10px] font-mono text-[#687E6C]">
+                        {ord.deliveryMethod === "DELIVERY" ? "Kirim Kurir" : "Ambil Sendiri"}
+                      </span>
                     </div>
                     <p className="font-mono text-[11px] text-[#687E6C]">
                       Slot {ord.slotDate} ·{" "}
-                      {ord.items.map((i) => `${i.quantity}× ${i.productName}`).join(", ")}
+                      {ord.items
+                        .map((i) =>
+                          i.baseOption
+                            ? `${i.quantity}× ${i.productName} (Base: ${i.baseOption})`
+                            : `${i.quantity}× ${i.productName}`,
+                        )
+                        .join(", ")}
                     </p>
                   </div>
 

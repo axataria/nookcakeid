@@ -125,7 +125,7 @@ export function PrintStudioPage() {
         @media print {
           @page {
             size: A4 portrait;
-            margin: 8mm;
+            margin: 4mm;
           }
           html,
           body {

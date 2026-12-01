@@ -4,8 +4,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { getDb, isDatabaseConfigured, schema } from "@/db";
-import { calculateMovingAverageCost, calculateROE, FINANCIAL_MASTER } from "@/lib/finance";
-import { BOM_RECIPES } from "@/lib/mrp-calculator";
+import { calculateMovingAverageCost, calculateROE, FINANCIAL_MASTER, getAdjustedUnitHpp } from "@/lib/finance";
+import { getEffectiveOrderBom } from "@/lib/mrp-calculator";
 
 export type OrderStatus =
   | "PENDING_PAYMENT"
@@ -48,6 +48,7 @@ export interface OrderItemRecord {
   unitPrice: number;
   unitHpp: number;
   subtotal: number;
+  baseOption?: "none" | "brownies" | "ube";
   addons?: string[];
   customNote?: string;
 }
@@ -236,6 +237,18 @@ function createInitialSeed(): StoreState {
         updatedAt: now,
       },
       {
+        id: "mat-ube",
+        code: "RM-UBE",
+        name: "Bubuk Ube / Taro",
+        baseUnit: "GRAM",
+        currentStock: 0,
+        minimumBuffer: 250,
+        movingAvgCost: 120,
+        lastPurchasePrice: 120,
+        storageType: "AMBIENT",
+        updatedAt: now,
+      },
+      {
         id: "mat-box-bento",
         code: "PK-BENTO",
         name: "Packaging Box Bento",
@@ -283,7 +296,17 @@ function readDevStore(): StoreState {
   try {
     if (fs.existsSync(STORE_FILE)) {
       const raw = fs.readFileSync(STORE_FILE, "utf8");
-      return JSON.parse(raw) as StoreState;
+      const parsed = JSON.parse(raw) as StoreState;
+      const seed = createInitialSeed();
+      let updated = false;
+      for (const seedMat of seed.rawMaterials) {
+        if (!parsed.rawMaterials.some((m) => m.code === seedMat.code || m.id === seedMat.id)) {
+          parsed.rawMaterials.push(seedMat);
+          updated = true;
+        }
+      }
+      if (updated) writeDevStore(parsed);
+      return parsed;
     }
   } catch {
     // fallback to seed
@@ -325,6 +348,8 @@ export async function getFullStoreState(): Promise<StoreState> {
   const itemsByOrder = new Map<string, OrderItemRecord[]>();
   for (const it of itemRows) {
     const arr = itemsByOrder.get(it.orderId) || [];
+    const note = it.customNote || undefined;
+    const baseMatch = note?.match(/^Base:\s*(none|brownies|ube)$/i);
     arr.push({
       sku: it.sku,
       productName: it.productName,
@@ -332,8 +357,9 @@ export async function getFullStoreState(): Promise<StoreState> {
       unitPrice: Number(it.unitPrice),
       unitHpp: Number(it.unitHpp),
       subtotal: Number(it.subtotal),
+      baseOption: baseMatch ? (baseMatch[1].toLowerCase() as "none" | "brownies" | "ube") : undefined,
       addons: it.addonsJson ? (JSON.parse(it.addonsJson) as string[]) : undefined,
-      customNote: it.customNote || undefined,
+      customNote: note,
     });
     itemsByOrder.set(it.orderId, arr);
   }
@@ -401,7 +427,14 @@ export async function getFullStoreState(): Promise<StoreState> {
 export async function createQuickOrder(input: {
   customerName: string;
   slotDate: string;
-  items: { sku: string; productName: string; quantity: number; unitPrice: number }[];
+  deliveryMethod?: string;
+  items: {
+    sku: string;
+    productName: string;
+    quantity: number;
+    unitPrice: number;
+    baseOption?: "none" | "brownies" | "ube";
+  }[];
   notes?: string;
   status?: OrderStatus;
 }): Promise<OrderRecord> {
@@ -409,8 +442,8 @@ export async function createQuickOrder(input: {
   const orderNumber = `NK-${Math.floor(1000 + Math.random() * 9000)}`;
 
   const enrichedItems: OrderItemRecord[] = input.items.map((it) => {
-    const fin = FINANCIAL_MASTER[it.sku];
-    const unitHpp = fin ? fin.totalHpp : Math.round(it.unitPrice * 0.48);
+    const adjustedHpp = getAdjustedUnitHpp(it.sku, it.baseOption);
+    const unitHpp = adjustedHpp > 0 ? adjustedHpp : Math.round(it.unitPrice * 0.48);
     return {
       sku: it.sku,
       productName: it.productName,
@@ -418,6 +451,8 @@ export async function createQuickOrder(input: {
       unitPrice: it.unitPrice,
       unitHpp,
       subtotal: it.unitPrice * it.quantity,
+      baseOption: it.baseOption,
+      customNote: it.baseOption ? `Base: ${it.baseOption}` : undefined,
     };
   });
 
@@ -428,7 +463,7 @@ export async function createQuickOrder(input: {
     orderNumber,
     customerName: input.customerName,
     customerPhone: "-",
-    deliveryMethod: "PICKUP",
+    deliveryMethod: input.deliveryMethod || "PICKUP",
     slotDate: input.slotDate,
     totalAmount,
     totalHpp,
@@ -470,6 +505,7 @@ export async function createQuickOrder(input: {
       unitPrice: item.unitPrice.toFixed(2),
       unitHpp: item.unitHpp.toFixed(2),
       subtotal: item.subtotal.toFixed(2),
+      customNote: item.customNote,
     });
   }
 
@@ -672,28 +708,29 @@ const BOM_TO_STORE_CODE: Record<string, string> = {
   "RAW-GARAM": "RM-GARAM",
   "RAW-ZENLATTE-MATCHA": "RM-MATCHA",
   "RAW-CHOCOLATOS": "RM-CHOCOLATOS",
+  "RAW-UBE": "RM-UBE",
   "PKG-BOX-BAGASSE": "PK-BENTO",
   "PKG-SENDOK-KAYU": "PK-SENDOK",
   "PKG-BOX-KRAFT": "PK-WHOLE",
 };
 
 function computeOrderDeductions(
-  items: { sku: string; quantity: number }[],
+  items: { sku: string; quantity: number; baseOption?: "none" | "brownies" | "ube" }[],
 ): Record<string, number> {
   const deductions: Record<string, number> = {};
   for (const it of items) {
-    const bom = BOM_RECIPES[it.sku];
+    const bom = getEffectiveOrderBom(it.sku, it.quantity, it.baseOption);
     if (!bom) continue;
-    for (const [bomCode, perUnit] of Object.entries(bom.materials)) {
+    for (const [bomCode, totalQty] of Object.entries(bom.materials)) {
       const storeCode = BOM_TO_STORE_CODE[bomCode];
-      if (storeCode) {
-        deductions[storeCode] = (deductions[storeCode] || 0) + perUnit * it.quantity;
+      if (storeCode && totalQty > 0) {
+        deductions[storeCode] = (deductions[storeCode] || 0) + totalQty;
       }
     }
-    for (const [pkgCode, perUnit] of Object.entries(bom.packaging)) {
+    for (const [pkgCode, totalQty] of Object.entries(bom.packaging)) {
       const storeCode = BOM_TO_STORE_CODE[pkgCode];
-      if (storeCode) {
-        deductions[storeCode] = (deductions[storeCode] || 0) + perUnit * it.quantity;
+      if (storeCode && totalQty > 0) {
+        deductions[storeCode] = (deductions[storeCode] || 0) + totalQty;
       }
     }
   }

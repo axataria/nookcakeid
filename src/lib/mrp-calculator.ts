@@ -213,6 +213,24 @@ export const BOM_RECIPES: Record<
       'PKG-SEAL-STICKER': 1,
     },
   },
+  'CAKE-UBE-BASQUE-10CM': {
+    materials: {
+      'RAW-KEJU-CALF': 100,
+      'RAW-FIBERCREME': 25,
+      'RAW-TELUR': 0.5,
+      'RAW-GULA': 30,
+      'RAW-MAIZENA': 3,
+      'RAW-VANILLA': 1.5,
+      'RAW-GARAM': 1.25,
+      'RAW-UBE': 15,
+    },
+    packaging: {
+      'PKG-BOX-BAGASSE': 1,
+      'PKG-SENDOK-KAYU': 1,
+      'PKG-CARE-CARD': 1,
+      'PKG-SEAL-STICKER': 1,
+    },
+  },
 };
 
 export const RAW_MATERIAL_NAMES: Record<string, { name: string; unit: 'GRAM' | 'PIECE' | 'ML' }> = {
@@ -228,6 +246,7 @@ export const RAW_MATERIAL_NAMES: Record<string, { name: string; unit: 'GRAM' | '
   'RAW-GARAM': { name: 'Garam Dapur', unit: 'GRAM' },
   'RAW-ZENLATTE-MATCHA': { name: 'Zenlatte Matcha (Sachet)', unit: 'PIECE' },
   'RAW-CHOCOLATOS': { name: 'Chocolatos Drink (Sachet)', unit: 'PIECE' },
+  'RAW-UBE': { name: 'Bubuk Ube / Taro', unit: 'GRAM' },
   'RAW-MATCHA-UJI': { name: 'Pure Uji Matcha Powder (Kyoto)', unit: 'GRAM' },
   'RAW-BISCOFF-SPREAD': { name: 'Lotus Biscoff Spread', unit: 'GRAM' },
   'RAW-BISCOFF-CRUMBS': { name: 'Lotus Biscoff Biscuit Crumbs', unit: 'GRAM' },
@@ -242,26 +261,70 @@ export const RAW_MATERIAL_NAMES: Record<string, { name: string; unit: 'GRAM' | '
 };
 
 /**
+ * Computes per-order BOM materials & packaging adjusted for optional base choice.
+ */
+export function getEffectiveOrderBom(
+  sku: string,
+  quantity: number,
+  baseOption?: 'none' | 'brownies' | 'ube'
+): { materials: Record<string, number>; packaging: Record<string, number> } | null {
+  const bom = BOM_RECIPES[sku];
+  if (!bom) return null;
+
+  const materials: Record<string, number> = {};
+  for (const [matCode, perUnit] of Object.entries(bom.materials)) {
+    materials[matCode] = perUnit * quantity;
+  }
+
+  if (baseOption && !sku.includes('WHOLE')) {
+    if (sku === 'CAKE-UBE-BASQUE-10CM') {
+      if (baseOption === 'brownies') {
+        materials['RAW-PONDAN'] = (materials['RAW-PONDAN'] || 0) + 0.25 * quantity;
+        materials['RAW-TELUR'] = (materials['RAW-TELUR'] || 0) + 0.25 * quantity;
+      }
+    } else if (sku.startsWith('CAKE-')) {
+      if (baseOption === 'none') {
+        delete materials['RAW-PONDAN'];
+        materials['RAW-TELUR'] = Math.max(0, (materials['RAW-TELUR'] || 0) - 0.25 * quantity);
+      } else if (baseOption === 'ube') {
+        delete materials['RAW-PONDAN'];
+        materials['RAW-TELUR'] = Math.max(0, (materials['RAW-TELUR'] || 0) - 0.25 * quantity);
+        materials['RAW-UBE'] = (materials['RAW-UBE'] || 0) + 15 * quantity;
+      }
+    }
+  }
+
+  const packaging: Record<string, number> = {};
+  for (const [pkgCode, perUnit] of Object.entries(bom.packaging)) {
+    packaging[pkgCode] = perUnit * quantity;
+  }
+
+  return { materials, packaging };
+}
+
+/**
  * Calculates raw material deductions from ordered product quantities
  */
 export function calculateMRPRequirements(
-  orders: { sku: string; quantity: number }[],
+  orders: { sku: string; quantity: number; baseOption?: 'none' | 'brownies' | 'ube' }[],
   currentStockLedger: Record<string, number> = {}
 ): RawMaterialRequirement[] {
   const aggregated: Record<string, number> = {};
 
   for (const order of orders) {
-    const bom = BOM_RECIPES[order.sku];
-    if (!bom) continue;
+    const effective = getEffectiveOrderBom(order.sku, order.quantity, order.baseOption);
+    if (!effective) continue;
 
-    // Materials
-    for (const [matCode, perUnit] of Object.entries(bom.materials)) {
-      aggregated[matCode] = (aggregated[matCode] || 0) + perUnit * order.quantity;
+    for (const [matCode, totalQty] of Object.entries(effective.materials)) {
+      if (totalQty > 0) {
+        aggregated[matCode] = (aggregated[matCode] || 0) + totalQty;
+      }
     }
 
-    // Packaging
-    for (const [pkgCode, perUnit] of Object.entries(bom.packaging)) {
-      aggregated[pkgCode] = (aggregated[pkgCode] || 0) + perUnit * order.quantity;
+    for (const [pkgCode, totalQty] of Object.entries(effective.packaging)) {
+      if (totalQty > 0) {
+        aggregated[pkgCode] = (aggregated[pkgCode] || 0) + totalQty;
+      }
     }
   }
 
