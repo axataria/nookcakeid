@@ -272,6 +272,10 @@ export function CartDrawer() {
                     })}
                   </div>
                 </div>
+                <div className="mt-3 mb-2 rounded-xl border border-[#D97706]/25 bg-[#FEF3C7]/70 px-3 py-2 font-mono text-[11px] leading-relaxed text-[#92400E]">
+                  <strong className="font-bold text-[#78350F]">Info libur:</strong>{" "}
+                  Dapur tutup <strong>3–6 Des 2026</strong>. Pengiriman &amp; pick-up kembali normal mulai <strong>7 Des 2026</strong>.
+                </div>
                 <p className="caption">
                   Kemasan eco bagasse & sendok kayu sudah termasuk. Ongkir dan kurir dikonfirmasi bersama baker.
                 </p>
