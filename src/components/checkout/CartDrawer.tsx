@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Drawer } from "vaul";
 import { useCartStore } from "@/store/useCartStore";
 import { formatRupiah } from "@/lib/format";
+import { isStoreClosed, STORE_CLOSURE } from "@/lib/store-status";
 import { BASE_OPTION_LABELS } from "@/types/catalog";
 
 const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "6285156622944";
@@ -17,6 +18,7 @@ const BASE_WA_LABELS = {
 
 export function CartDrawer() {
   const s = useCartStore();
+  const storeClosed = isStoreClosed();
   const [customerName, setCustomerName] = useState("");
   const [fulfillment, setFulfillment] = useState<FulfillmentMethod>("delivery");
   const [nameError, setNameError] = useState(false);
@@ -272,10 +274,12 @@ export function CartDrawer() {
                     })}
                   </div>
                 </div>
-                <div className="mt-3 mb-2 rounded-xl border border-[#D97706]/25 bg-[#FEF3C7]/70 px-3 py-2 font-mono text-[11px] leading-relaxed text-[#92400E]">
-                  <strong className="font-bold text-[#78350F]">Info libur:</strong>{" "}
-                  Dapur tutup <strong>3–6 Des 2026</strong>. Pengiriman &amp; pick-up kembali normal mulai <strong>7 Des 2026</strong>.
-                </div>
+                {storeClosed && (
+                  <div className="mt-3 mb-2 rounded-xl border border-[#D97706]/25 bg-[#FEF3C7]/70 px-3 py-2 font-mono text-[11px] leading-relaxed text-[#92400E]">
+                    <strong className="font-bold text-[#78350F]">Order ditutup sementara:</strong>{" "}
+                    Dapur tutup <strong>{STORE_CLOSURE.rangeLabel}</strong>. Pemesanan dibuka kembali mulai <strong>{STORE_CLOSURE.reopenShortLabel}</strong>.
+                  </div>
+                )}
                 <p className="caption">
                   Kemasan eco bagasse & sendok kayu sudah termasuk. Ongkir dan kurir dikonfirmasi bersama baker.
                 </p>
@@ -289,7 +293,7 @@ export function CartDrawer() {
           </div>
           {s.items.length > 0 && (
             <div className="drawer-footer" data-vaul-no-drag>
-              {nameError && (
+              {nameError && !storeClosed && (
                 <p
                   role="alert"
                   className="text-[11px] font-mono font-bold text-[#BE123C] text-center"
@@ -297,19 +301,30 @@ export function CartDrawer() {
                   Mohon isi Nama Pemesan di atas terlebih dahulu ↑
                 </p>
               )}
-              <a
-                href={getWhatsAppUrl()}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={handleWhatsAppClick}
-                className="button primary text-center"
-              >
-                Pesan via WhatsApp ↗
-              </a>
+              {storeClosed ? (
+                <button
+                  type="button"
+                  disabled
+                  className="button primary text-center opacity-50 cursor-not-allowed"
+                >
+                  Order Tutup ({STORE_CLOSURE.rangeLabel})
+                </button>
+              ) : (
+                <a
+                  href={getWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleWhatsAppClick}
+                  className="button primary text-center"
+                >
+                  Pesan via WhatsApp ↗
+                </a>
+              )}
               <div className="flex gap-2 w-full">
                 <button
                   type="button"
                   className="button secondary flex-1 text-xs"
+                  disabled={storeClosed}
                   onClick={copy}
                 >
                   {copied ? "✓ Tersalin" : "Salin Ringkasan"}

@@ -4,13 +4,17 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, CalendarOff, Coffee, Sparkles, X } from "lucide-react";
+import { isStoreClosed, STORE_CLOSURE } from "@/lib/store-status";
 
 export function PriceAnnouncementModal() {
   const [isOpen, setIsOpen] = useState(false);
+  const storeClosed = isStoreClosed();
 
   useEffect(() => {
-    setIsOpen(true);
-  }, []);
+    if (storeClosed) {
+      setIsOpen(true);
+    }
+  }, [storeClosed]);
 
   const closeModal = () => {
     setIsOpen(false);
@@ -98,45 +102,48 @@ export function PriceAnnouncementModal() {
               <div className="p-5 sm:p-7">
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-[#D97706]/30 bg-[#FEF3C7] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#B45309] sm:px-3 sm:py-1">
                   <CalendarOff className="h-3.5 w-3.5" />
-                  <span>Tutup 3–6 Des 2026</span>
+                  <span>Tutup {STORE_CLOSURE.rangeLabel}</span>
                 </div>
 
                 <h2
                   id="store-announcement-title"
                   className="mt-3 font-display text-xl font-extrabold leading-snug text-[#00332A] sm:mt-3.5 sm:text-2xl sm:leading-tight"
                 >
-                  Dapur nook rehat sebentar ya (3–6 Des)!
+                  Dapur nook tutup sementara ya (3–6 Des)!
                 </h2>
 
                 <p
                   id="store-announcement-desc"
                   className="mt-2 text-[13px] leading-relaxed text-[#2E4732] sm:mt-2.5 sm:text-sm"
                 >
-                  Hai! Dapur kami libur dulu pada{" "}
+                  Hai! Dapur kami lagi rehat dan{" "}
+                  <strong className="font-bold text-[#00332A]">
+                    pemesanan ditutup sementara
+                  </strong>{" "}
+                  pada{" "}
                   <strong className="font-bold text-[#00332A]">
                     3–6 Desember 2026
-                  </strong>{" "}
-                  dan bakal open kitchen lagi{" "}
-                  <strong className="font-bold text-[#0E5B44]">
-                    7 Desember 2026
                   </strong>
-                  . Kamu tetap bisa intip menu atau pre-order untuk jadwal
-                  setelah libur ya!
+                  . Kami buka lagi{" "}
+                  <strong className="font-bold text-[#0E5B44]">
+                    {STORE_CLOSURE.reopenDateLabel}
+                  </strong>
+                  . Kamu tetap bisa lihat-lihat menu dulu ya!
                 </p>
 
                 {/* Compact info pills */}
                 <div className="mt-3.5 flex flex-wrap gap-2 font-mono text-[11px] sm:mt-4 sm:text-xs">
                   <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#00332A]/10 bg-[#F4F1E8] px-2.5 py-1 text-[#00332A] sm:px-3 sm:py-1.5">
                     <Coffee className="h-3.5 w-3.5 text-[#0E5B44]" />
-                    Buka lagi 7 Des 2026
+                    Buka lagi {STORE_CLOSURE.reopenShortLabel}
                   </span>
                   <span className="inline-flex items-center rounded-xl border border-[#D97706]/25 bg-[#FEF3C7]/70 px-2.5 py-1 font-bold text-[#B45309] sm:px-3 sm:py-1.5">
-                    Pre-order 7 Des+ dibuka
+                    Order ditutup sementara
                   </span>
                 </div>
 
                 <p className="mt-3 font-mono text-[11px] text-[#687E6C] sm:mt-3.5">
-                  Chat WhatsApp tetap bisa untuk booking jadwal mulai 7 Des!
+                  Sampai ketemu lagi tanggal {STORE_CLOSURE.reopenDateLabel}!
                 </p>
 
                 {/* Actions */}

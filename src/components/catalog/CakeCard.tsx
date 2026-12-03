@@ -11,6 +11,7 @@ import {
 } from "@/types/catalog";
 import { useCartStore } from "@/store/useCartStore";
 import { formatRupiah } from "@/lib/format";
+import { isStoreClosed, STORE_CLOSURE } from "@/lib/store-status";
 
 export function CakeCard({
   product,
@@ -36,6 +37,7 @@ export function CakeCard({
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
 
+  const storeClosed = isStoreClosed();
   const units = (v: string) => (v === "WHOLE" ? 20 : v === "SLICE" ? 4 : 5);
   const used = items.reduce((n, i) => n + units(i.variant) * i.quantity, 0);
   const max = Math.max(0, Math.floor((80 - used) / units(product.variant)));
@@ -44,6 +46,7 @@ export function CakeCard({
   const totalItemPrice = (price + addonsTotal) * quantity;
 
   function add() {
+    if (storeClosed) return;
     if (quantity > max) {
       setError("Kapasitas pesanan per sesi telah mencapai batas maksimal.");
       return;
@@ -305,7 +308,7 @@ export function CakeCard({
             type="button"
             whileTap={{ scale: 0.86 }}
             aria-label={`Kurangi ${product.name}`}
-            disabled={quantity <= 1}
+            disabled={storeClosed || quantity <= 1}
             onClick={() => setQuantity((q) => q - 1)}
             className="w-8 h-8 flex items-center justify-center text-[#00332A] disabled:opacity-40"
           >
@@ -318,7 +321,7 @@ export function CakeCard({
             type="button"
             whileTap={{ scale: 0.86 }}
             aria-label={`Tambah ${product.name}`}
-            disabled={quantity >= max}
+            disabled={storeClosed || quantity >= max}
             onClick={() => setQuantity((q) => q + 1)}
             className="w-8 h-8 flex items-center justify-center text-[#00332A] disabled:opacity-40"
           >
@@ -328,12 +331,14 @@ export function CakeCard({
 
         <motion.button
           type="button"
-          whileTap={{ scale: 0.95 }}
+          whileTap={storeClosed ? undefined : { scale: 0.95 }}
           className="flex-1 py-2.5 px-3 rounded-xl bg-[#0E5B44] text-[#FAF7F0] font-display font-extrabold text-xs sm:text-sm hover:bg-[#0B4A37] transition-colors shadow-sm disabled:opacity-50 whitespace-nowrap"
           onClick={add}
-          disabled={max === 0}
+          disabled={storeClosed || max === 0}
         >
-          {justAdded ? (
+          {storeClosed ? (
+            <span>Tutup {STORE_CLOSURE.rangeLabel}</span>
+          ) : justAdded ? (
             <span className="inline-flex items-center gap-1.5 text-[#C4DE6E]">
               <Check className="w-4 h-4" /> Ditambahkan
             </span>
