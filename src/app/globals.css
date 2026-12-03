@@ -45,7 +45,7 @@ body {
     radial-gradient(circle at 50% 80%, rgba(217, 119, 6, 0.02) 0%, transparent 50%);
   background-attachment: fixed;
   color: var(--ink);
-  font-family: Manrope, sans-serif;
+  font-family: var(--font-manrope), sans-serif;
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;

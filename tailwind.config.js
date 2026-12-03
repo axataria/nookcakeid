@@ -60,11 +60,11 @@ module.exports = {
         tactile: '0.97',
       },
       fontFamily: {
-        display: ['Nunito', '-apple-system', 'sans-serif'],
-        mono: ['Space Mono', 'Courier Prime', 'monospace'],
-        hand: ['Caveat', 'cursive'],
-        serif: ['Nunito', 'Fraunces', 'Georgia', 'serif'],
-        sans: ['Nunito', 'Manrope', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        display: ['var(--font-nunito)', '-apple-system', 'sans-serif'],
+        mono: ['var(--font-space-mono)', 'Courier Prime', 'monospace'],
+        hand: ['var(--font-caveat)', 'cursive'],
+        serif: ['var(--font-nunito)', 'Fraunces', 'Georgia', 'serif'],
+        sans: ['var(--font-nunito)', 'var(--font-manrope)', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
       },
       boxShadow: {
         card: '0 4px 12px -2px rgba(28, 25, 23, 0.06), 0 2px 6px -1px rgba(28, 25, 23, 0.03)',

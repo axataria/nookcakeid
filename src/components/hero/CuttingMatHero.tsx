@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
@@ -79,9 +79,22 @@ const STICKERS = [
 
 export function CuttingMatHero() {
   const [view, setView] = useState<"scroll" | "whole" | "slice">("scroll");
+  const [shouldLoad3D, setShouldLoad3D] = useState(false);
   const open = useCartStore((s) => s.setIsCartDrawerOpen);
   const totalCount = useCartStore((s) => s.getTotalCount());
   const matRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (shouldLoad3D) return;
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(() => setShouldLoad3D(true), {
+        timeout: 450,
+      });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(() => setShouldLoad3D(true), 200);
+    return () => clearTimeout(timer);
+  }, [shouldLoad3D]);
 
   return (
     <section className="relative pt-6 pb-20 overflow-hidden bg-[#F4F1E8]">
@@ -245,8 +258,18 @@ export function CuttingMatHero() {
           </div>
 
           {/* CENTERPIECE: 3D BASQUE CHEESECAKE STAGE */}
-          <div className="relative w-full h-[360px] sm:h-[440px] md:h-[500px] pb-10 sm:pb-6 flex items-center justify-center z-10">
-            <HeroCanvas view={view} />
+          <div
+            className="relative w-full h-[360px] sm:h-[440px] md:h-[500px] pb-10 sm:pb-6 flex items-center justify-center z-10"
+            onPointerEnter={() => setShouldLoad3D(true)}
+          >
+            {shouldLoad3D ? (
+              <HeroCanvas view={view} />
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full text-emerald-100 font-mono text-xs gap-2">
+                <div className="w-8 h-8 rounded-full border-2 border-emerald-300 border-t-transparent animate-spin" />
+                <span>Menyiapkan loyang di atas cutting mat...</span>
+              </div>
+            )}
           </div>
 
           {/* DRAGGABLE DIE-CUT STICKERS AROUND THE WORKBENCH */}
