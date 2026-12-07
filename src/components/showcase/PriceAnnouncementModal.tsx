@@ -3,18 +3,14 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, CalendarOff, Coffee, Sparkles, X } from "lucide-react";
-import { isStoreClosed, STORE_CLOSURE } from "@/lib/store-status";
+import { ArrowRight, CakeSlice, CheckCircle2, Sparkles, X } from "lucide-react";
 
 export function PriceAnnouncementModal() {
   const [isOpen, setIsOpen] = useState(false);
-  const storeClosed = isStoreClosed();
 
   useEffect(() => {
-    if (storeClosed) {
-      setIsOpen(true);
-    }
-  }, [storeClosed]);
+    setIsOpen(true);
+  }, []);
 
   const closeModal = () => {
     setIsOpen(false);
@@ -89,8 +85,8 @@ export function PriceAnnouncementModal() {
               {/* Illustration */}
               <div className="relative h-32 w-full overflow-hidden border-b border-[#00332A]/10 bg-[#F4F1E8] sm:h-44">
                 <Image
-                  src="/images/closed-notice.jpg"
-                  alt="Ilustrasi dapur nook sedang rehat"
+                  src="/images/bento-price-notice.jpg"
+                  alt="Ilustrasi Bento Cake nook & cake"
                   fill
                   sizes="(max-width: 640px) 100vw, 448px"
                   className="object-cover"
@@ -100,50 +96,44 @@ export function PriceAnnouncementModal() {
 
               {/* Body */}
               <div className="p-5 sm:p-7">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#D97706]/30 bg-[#FEF3C7] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#B45309] sm:px-3 sm:py-1">
-                  <CalendarOff className="h-3.5 w-3.5" />
-                  <span>Tutup {STORE_CLOSURE.rangeLabel}</span>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#0E5B44]/25 bg-[#0E5B44]/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#0E5B44] sm:px-3 sm:py-1">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>We&apos;re Open Now!</span>
                 </div>
 
                 <h2
                   id="store-announcement-title"
                   className="mt-3 font-display text-xl font-extrabold leading-snug text-[#00332A] sm:mt-3.5 sm:text-2xl sm:leading-tight"
                 >
-                  Dapur nook tutup sementara ya (3–6 Des)!
+                  Dapur nook sudah buka kembali!
                 </h2>
 
                 <p
                   id="store-announcement-desc"
                   className="mt-2 text-[13px] leading-relaxed text-[#2E4732] sm:mt-2.5 sm:text-sm"
                 >
-                  Hai! Dapur kami lagi rehat dan{" "}
-                  <strong className="font-bold text-[#00332A]">
-                    pemesanan ditutup sementara
-                  </strong>{" "}
-                  pada{" "}
-                  <strong className="font-bold text-[#00332A]">
-                    3–6 Desember 2026
-                  </strong>
-                  . Kami buka lagi{" "}
+                  Hai! Terima kasih sudah menunggu ya. Mulai hari ini kami sudah{" "}
                   <strong className="font-bold text-[#0E5B44]">
-                    {STORE_CLOSURE.reopenDateLabel}
+                    open kitchen lagi
                   </strong>
-                  . Kamu tetap bisa lihat-lihat menu dulu ya!
+                  . Yuk order Bento Cake &amp; Whole Basque favoritmu dengan
+                  bahan dan packaging terbaru yang makin cantik &amp; lumer!
                 </p>
 
                 {/* Compact info pills */}
                 <div className="mt-3.5 flex flex-wrap gap-2 font-mono text-[11px] sm:mt-4 sm:text-xs">
                   <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#00332A]/10 bg-[#F4F1E8] px-2.5 py-1 text-[#00332A] sm:px-3 sm:py-1.5">
-                    <Coffee className="h-3.5 w-3.5 text-[#0E5B44]" />
-                    Buka lagi {STORE_CLOSURE.reopenShortLabel}
+                    <CakeSlice className="h-3.5 w-3.5 text-[#0E5B44]" />
+                    Bento mulai Rp 40.000
                   </span>
-                  <span className="inline-flex items-center rounded-xl border border-[#D97706]/25 bg-[#FEF3C7]/70 px-2.5 py-1 font-bold text-[#B45309] sm:px-3 sm:py-1.5">
-                    Order ditutup sementara
+                  <span className="inline-flex items-center rounded-xl border border-[#0E5B44]/20 bg-[#0E5B44]/10 px-2.5 py-1 font-bold text-[#0E5B44] sm:px-3 sm:py-1.5">
+                    Order dibuka normal
                   </span>
                 </div>
 
                 <p className="mt-3 font-mono text-[11px] text-[#687E6C] sm:mt-3.5">
-                  Sampai ketemu lagi tanggal {STORE_CLOSURE.reopenDateLabel}!
+                  Pilih varian favoritmu sekarang dan konfirmasi jadwal via
+                  WhatsApp!
                 </p>
 
                 {/* Actions */}

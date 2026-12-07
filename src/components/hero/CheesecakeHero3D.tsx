@@ -86,7 +86,7 @@ export function CheesecakeHero3D() {
               </motion.div>
             </div>
             <p className="hero-meta">
-              Bento mulai Rp 35.000 · Kemasan bagasse termasuk
+              Bento mulai Rp 40.000 · Kemasan bagasse termasuk
             </p>
           </motion.div>
           <figure className="cake-stage">

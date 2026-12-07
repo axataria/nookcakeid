@@ -213,7 +213,7 @@ export function CuttingMatHero() {
                 height={18}
                 className="opacity-75 inline-block"
               />
-              <span>Bento mulai Rp 35.000 · Kemasan eco bagasse termasuk</span>
+              <span>Bento mulai Rp 40.000 · Kemasan eco bagasse termasuk</span>
               <Image
                 src="/stickers/fern-leaf.png"
                 alt="Fern leaf"

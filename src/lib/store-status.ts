@@ -1,4 +1,5 @@
 export const STORE_CLOSURE = {
+  isClosed: false,
   startDate: "2026-12-03",
   endDate: "2026-12-06",
   rangeLabel: "3–6 Des 2026",
@@ -16,6 +17,7 @@ export function getWibDateString(date: Date = new Date()): string {
 }
 
 export function isStoreClosed(date: Date = new Date()): boolean {
+  if (!STORE_CLOSURE.isClosed) return false;
   const todayWib = getWibDateString(date);
   return (
     todayWib >= STORE_CLOSURE.startDate && todayWib <= STORE_CLOSURE.endDate
