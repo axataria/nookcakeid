@@ -18,11 +18,14 @@ const HeroCanvas = dynamic(
   },
 );
 import { useCartStore } from "@/store/useCartStore";
+import { useMounted } from "@/lib/useMounted";
 
 export function CheesecakeHero3D() {
   const [view, setView] = useState<"scroll" | "whole" | "slice">("scroll");
+  const mounted = useMounted();
   const open = useCartStore((s) => s.setIsCartDrawerOpen);
-  const totalCount = useCartStore((s) => s.getTotalCount());
+  const rawTotalCount = useCartStore((s) => s.getTotalCount());
+  const totalCount = mounted ? rawTotalCount : 0;
 
   return (
     <section className="hero hero-parallax" aria-labelledby="hero-title">

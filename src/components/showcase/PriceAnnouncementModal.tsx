@@ -36,7 +36,11 @@ export function PriceAnnouncementModal() {
   };
 
   return (
-    <AnimatePresence>
+    <AnimatePresence
+      onExitComplete={() => {
+        window.dispatchEvent(new CustomEvent("nook:modal-closed"));
+      }}
+    >
       {isOpen && (
         <motion.div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"

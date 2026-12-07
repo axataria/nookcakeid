@@ -6,6 +6,7 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { Camera, Move3d } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
+import { useMounted } from "@/lib/useMounted";
 
 const HeroCanvas = dynamic(
   () => import("./HeroCanvas").then((module) => module.HeroCanvas),
@@ -80,20 +81,22 @@ const STICKERS = [
 export function CuttingMatHero() {
   const [view, setView] = useState<"scroll" | "whole" | "slice">("scroll");
   const [shouldLoad3D, setShouldLoad3D] = useState(false);
+  const mounted = useMounted();
   const open = useCartStore((s) => s.setIsCartDrawerOpen);
-  const totalCount = useCartStore((s) => s.getTotalCount());
+  const rawTotalCount = useCartStore((s) => s.getTotalCount());
+  const totalCount = mounted ? rawTotalCount : 0;
   const matRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (shouldLoad3D) return;
-    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(() => setShouldLoad3D(true), {
-        timeout: 450,
-      });
-      return () => window.cancelIdleCallback(id);
-    }
-    const timer = setTimeout(() => setShouldLoad3D(true), 200);
-    return () => clearTimeout(timer);
+    const triggerLoad = () => setShouldLoad3D(true);
+    window.addEventListener("nook:modal-closed", triggerLoad, { once: true });
+
+    const fallbackTimer = setTimeout(triggerLoad, 2500);
+    return () => {
+      window.removeEventListener("nook:modal-closed", triggerLoad);
+      clearTimeout(fallbackTimer);
+    };
   }, [shouldLoad3D]);
 
   return (
